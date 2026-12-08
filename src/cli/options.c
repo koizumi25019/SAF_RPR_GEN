@@ -108,12 +108,13 @@ static bool SetRuntimeOption(const char* name, const char* value)
         char* end = NULL;
         errno = 0;
         double seconds = value ? strtod(value, &end) : -1.0;
-        /* 0は無制限。負値・非数・無限大・数値以外の文字付きは誤指定として拒否する。 */
-        if (value && *value && end != value && !*end && !errno && isfinite(seconds) && seconds >= 0.0) {
+        /* 0は無制限。有効な上限は1秒以上。1秒未満・負値・非数・無限大・数値以外の文字付きは拒否する。 */
+        if (value && *value && end != value && !*end && !errno && isfinite(seconds) &&
+            (seconds == 0.0 || seconds >= ABORT_TIME_MIN_SECONDS)) {
             opt.abort_time = seconds;
             return true;
         }
-        fprintf(stderr, "COMMAND ERROR: -abort_time requires a number of seconds >= 0 (0 = unlimited)\n");
+        fprintf(stderr, "COMMAND ERROR: -abort_time requires 0 (unlimited) or seconds >= 1\n");
         return false;
     }
     if (value && (strcmp(value, "on") == 0 || strcmp(value, "1") == 0)) {
