@@ -87,7 +87,8 @@ static bool SetCubeFDPMax(const char* value)
 /* .setとコマンドラインで同じ設定処理を使う。 */
 static bool IsRuntimeOption(const char* name)
 {
-    return strcmp(name, "-jobs") == 0 || strcmp(name, "-progress") == 0;
+    return strcmp(name, "-jobs") == 0 || strcmp(name, "-progress") == 0 ||
+           strcmp(name, "-abort_time") == 0;
 }
 
 static bool SetRuntimeOption(const char* name, const char* value)
@@ -101,6 +102,18 @@ static bool SetRuntimeOption(const char* name, const char* value)
             return true;
         }
         fprintf(stderr, "COMMAND ERROR: -jobs requires an integer 1..256\n");
+        return false;
+    }
+    if (strcmp(name, "-abort_time") == 0) {
+        char* end = NULL;
+        errno = 0;
+        double seconds = value ? strtod(value, &end) : -1.0;
+        /* 0は無制限。負値・非数・無限大・数値以外の文字付きは誤指定として拒否する。 */
+        if (value && *value && end != value && !*end && !errno && isfinite(seconds) && seconds >= 0.0) {
+            opt.abort_time = seconds;
+            return true;
+        }
+        fprintf(stderr, "COMMAND ERROR: -abort_time requires a number of seconds >= 0 (0 = unlimited)\n");
         return false;
     }
     if (value && (strcmp(value, "on") == 0 || strcmp(value, "1") == 0)) {
@@ -162,6 +175,7 @@ void OPTinit(
 	OPTinitFile();
     opt.jobs = 1;
     opt.progress = YES;
+    opt.abort_time = 0.0;
     opt.fault_model = FM_SAF;
     opt.cube_fdp_max_text = NULL;
     opt.cube_include_incomplete = false;

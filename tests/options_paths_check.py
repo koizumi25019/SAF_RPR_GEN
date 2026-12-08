@@ -57,7 +57,7 @@ def check_binary(binary, output):
     result = subprocess.run([str(binary)], env=env, capture_output=True, text=True, timeout=5)
     assert result.returncode == 1 and 'no netlist file' in result.stdout + result.stderr
 
-    for option in ('-net', '-fault', '-equiv', '-log', '-fdp', '-cube', '-set', '-limit'):
+    for option in ('-net', '-fault', '-equiv', '-log', '-fdp', '-cube', '-set', '-limit', '-abort_time'):
         name = option[1:]
         run(name + '_missing_cli', (option,), error=option)
         run(name + '_empty_cli', (option, ''), error=option)
@@ -78,6 +78,26 @@ def check_binary(binary, output):
         run('unlimited_cli_' + value, ('-limit', value), complete=True)
         run('unlimited_set_' + value, settings=f'-limit\t{value}\r\n', complete=True)
     run('positive_limit', ('-limit', '1'))
+
+    # -abort_time: 故障1個あたりの壁時計時間の上限（0は無制限）
+    for index, value in enumerate(('invalid', '-1', '-0.5', '1x', 'nan', 'inf')):
+        run(f'abort_time_invalid_cli_{index}', ('-abort_time', value), error='-abort_time')
+        run(f'abort_time_invalid_set_{index}', settings=f'-abort_time {value}\n', error='-abort_time')
+    for value in ('0', '0.0', '3600', '1e3'):
+        run('abort_time_unbounded_cli_' + value, ('-abort_time', value), complete=True)
+        run('abort_time_unbounded_set_' + value, settings=f'-abort_time\t{value}\r\n', complete=True)
+    # 極小値: 各故障の最初のキューブだけを得て打ち切る。FDPは下界で、cube_cntは1、complete=0になる。
+    expected_fdp = {(net, kind): float(fdp) for net, kind, fdp in projection(EXPECTED)}
+    for label, extra, settings in (('abort_time_tiny_cli', ('-abort_time', '1e-9'), None),
+                                   ('abort_time_tiny_set', (), '-abort_time 1e-9\n')):
+        run(label, extra, settings=settings)
+        with (output / label / 'fdp.csv').open() as file:
+            rows = list(csv.DictReader(file))
+        incomplete = [row for row in rows if row['complete'] == '0']
+        assert incomplete, label
+        for row in rows:
+            assert float(row['fdp']) <= expected_fdp[(row['net_name'], row['f_type'])] + 1e-12, (label, row)
+        assert all(row['cube_cnt'] == '1' for row in incomplete), (label, incomplete)
     run('explicit_faults', ('-fault', str(ROOT / 'input/fault/saf/c17a_rep.txt')))
 
     fixture = output / 'fixtures'
@@ -108,7 +128,7 @@ def main():
         check_binary(args.binary.resolve(), output / 'release')
         if args.debug:
             check_binary(args.debug.resolve(), output / 'debug')
-    print('Missing values, required settings, optional faults, limits and circuit names: PASS')
+    print('Missing values, required settings, optional faults, limits, abort_time and circuit names: PASS')
 
 
 if __name__ == '__main__':

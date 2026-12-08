@@ -27,6 +27,14 @@
 enum { SAT_RESULT_SAT = 10, SAT_RESULT_UNSAT = 20 };
 /* FDP（検出確率）を保持する mpf_t の精度ビット数 */
 #define FDP_DENSITY_PRECISION_BITS 8192
+/* 壁時計時間（秒）。-abort_time の経過判定に使う。 */
+static double MonotonicSeconds(void)
+{
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (double)now.tv_sec + (double)now.tv_nsec * 1e-9;
+}
+
 /* -limit 未指定（無制限）時のキューブ配列の初期容量 */
 #define CUBESET_DEFAULT_CAPACITY 30
 
@@ -80,6 +88,8 @@ static bool AnalyzeOneFault(FNODE* target, FILE* result_fp, FILE* cube_fp,
         if (!context->bdd_manager) return false;
         Cudd_AutodynEnable(context->bdd_manager, CUDD_REORDER_SIFT);
     }
+    /* -abort_time の計測は、この故障のソルバ作成時点から始める。 */
+    const double fault_start = MonotonicSeconds();
     CCaDiCaL* solver = ccadical_init();
     if (!solver) return false;
     ccadical_set_option(solver, "factor", 0);
@@ -109,8 +119,13 @@ static bool AnalyzeOneFault(FNODE* target, FILE* result_fp, FILE* cube_fp,
             succeeded = false;
             break;
         }
-        if (status == SAT_RESULT_UNSAT || (!unlimited && cubes.n >= opt.file.input.limit)) {
-            bool limit_hit = !unlimited && cubes.n >= opt.file.input.limit && status != SAT_RESULT_UNSAT;
+        /* -abort_time 超過。1回のsolve中は中断せず、solve後に判定する。
+           キューブが1つもない故障は、1つ得るまで続ける（UNSATなら下で通常どおり完了）。 */
+        bool time_up = opt.abort_time > 0.0 && cubes.n > 0 &&
+                       MonotonicSeconds() - fault_start > opt.abort_time;
+        if (status == SAT_RESULT_UNSAT || (!unlimited && cubes.n >= opt.file.input.limit) || time_up) {
+            bool limit_hit = status != SAT_RESULT_UNSAT &&
+                             ((!unlimited && cubes.n >= opt.file.input.limit) || time_up);
 
             succeeded = EmitFaultResult(context, target, &cubes, limit_hit, result_fp, cube_fp, stats);
             cubeset_free(&cubes);
