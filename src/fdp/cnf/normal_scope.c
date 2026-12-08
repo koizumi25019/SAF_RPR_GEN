@@ -15,7 +15,7 @@
 static NLIST **scope_stack;
 static unsigned char *needed, *detection;
 static int top;
-static unsigned long long instances, full, kept, free_pi;
+static unsigned long long instances;
 
 static void fail(const char *message) {
     fprintf(stderr, "[NORMAL_SCOPE] %s\n", message); exit(1);
@@ -61,10 +61,6 @@ void NormalScopeBuild(FNODE *target) {
         mark(target->exc_netptr);
         close_inputs();
     }
-    for (int i = 0; i < n_net; i++) if (nl[i].consgc) {
-        full++; if (needed[i]) kept++;
-    }
-    for (int i = 0; i < n_pi; i++) if (!needed[pi[i]->n]) free_pi++;
     instances++;
 }
 unsigned long long NormalScopeGeneration(void) {
@@ -77,12 +73,9 @@ int NormalScopeInDetectionCone(int index) {
     return !detection || detection[index];
 }
 void NormalScopeRelease(void) {
-    if (instances) fprintf(stderr,
-        "[NORMAL_SCOPE] faults=%llu normal_gates=%llu/%llu outside_pi=%llu\n",
-        instances, kept, full, free_pi);
     free(scope_stack); free(needed); free(detection);
     scope_stack = NULL; needed = detection = NULL;
     top = 0;
-    instances = full = kept = free_pi = 0;
+    instances = 0;
     NormalScopeModelRelease();
 }

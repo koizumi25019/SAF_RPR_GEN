@@ -49,7 +49,7 @@ cd build
 FDP_NORMAL_SCOPE_VALIDATE=1 ./main_release -set ../input/script/saf/c17a.set
 ```
 
-実行ログには`Normal CNF Scope : on (affected-output TFI)`と`Essential Assignment : on`を記録する。
+実行ログには`Essential Assignment : on`を記録する。
 故障並列化は`.set`の`-jobs N`で指定する。設定・時間の読み方は
 [fault_parallel.md](fault_parallel.md)を参照。
 

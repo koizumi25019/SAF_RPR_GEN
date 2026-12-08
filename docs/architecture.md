@@ -121,7 +121,7 @@ XID用の正常値シミュレーション・作業領域の初期化・故障�
 全PI・`n_pi`・FDP分母・CSV形式は維持する。
 正常CNFを限定しないモードは持たない。`FDP_NORMAL_SCOPE`は参照しない。
 `FDP_NORMAL_SCOPE_VALIDATE=1` は保持範囲の値照合。
-ログに`Normal CNF Scope: on (affected-output TFI)`と`Essential Assignment: on`を記録する。
+ログに`Essential Assignment: on`を記録する。
 詳細は[正常CNFの範囲限定](normal_cnf_scope.md)、検証結果は`docs/output_tfi_scope_results.json`。
 CMakeのDebug/Release両方へ `normal_scope.c` / `normal_scope_values.c` を登録済み。
 

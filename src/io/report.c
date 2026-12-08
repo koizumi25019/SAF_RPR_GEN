@@ -28,7 +28,6 @@ static void WriteReport(
 	fprintf(fp, "//  Name of Target Fault File                 : %s\n", opt.file.input.fault);
 	fprintf(fp, "//  Fault Model                               : %s\n",
             opt.fault_model == FM_TDF ? "TDF (LOC; capture PPO only)" : "SAF");
-	fprintf(fp, "//  Normal CNF Scope                          : on (affected-output TFI)\n");
 	fprintf(fp, "//  Essential Assignment                      : on\n");
 	fprintf(fp, "//  CaDiCaL Options                           : factor=0 luckylate=0\n");
 	fprintf(fp, "//  Number of Target Faults                   : %d\n", readdata.fault.numinit);
