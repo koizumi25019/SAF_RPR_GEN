@@ -1,0 +1,26 @@
+//--------------------------------------------------------------------------------
+//                AnalyzeFaultDetectionProbability Information
+//--------------------------------------------------------------------------------
+//  Target Circuit                            : s1238_C
+//  Name of Target Fault File                 : ../input/fault/saf/det_s1238_C.txt
+//  Fault Model                               : SAF
+//  Normal CNF Scope                          : on (affected-output TFI)
+//  Essential Assignment                      : on
+//  CaDiCaL Options                           : factor=0 luckylate=0
+//  Number of Target Faults                   : 2394
+//  Number of Equivalent Faults               : 0
+//  External Equivalence File                 : (none)
+//  External Equivalence Pairs                : 0
+//  Targets Before External Equivalence       : 2394
+//  Targets After External Equivalence        : 2394
+//  Number of Output Faults                   : 2394
+//  Don't-care Method                         : XID
+//  Fault Workers                             : 15
+//  CPU Accounting                            : parent + all worker processes
+//  Time                                      : 0.869 sec
+//  CPU Time                                  : 13.314 sec
+//  CPU Time (CaDiCaL)                        : 8.284 sec
+//  CPU Time (BDD)                            : 0.882 sec
+//  CPU Time (Don't care)                     : 3.102 sec
+//  CPU Time (Read Fault)                     : 0.003 sec
+//--------------------------------------------------------------------------------

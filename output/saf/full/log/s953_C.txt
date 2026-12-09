@@ -1,0 +1,26 @@
+//--------------------------------------------------------------------------------
+//                AnalyzeFaultDetectionProbability Information
+//--------------------------------------------------------------------------------
+//  Target Circuit                            : s953_C
+//  Name of Target Fault File                 : ../input/fault/saf/det_s953_C.txt
+//  Fault Model                               : SAF
+//  Normal CNF Scope                          : on (affected-output TFI)
+//  Essential Assignment                      : on
+//  CaDiCaL Options                           : factor=0 luckylate=0
+//  Number of Target Faults                   : 1860
+//  Number of Equivalent Faults               : 0
+//  External Equivalence File                 : (none)
+//  External Equivalence Pairs                : 0
+//  Targets Before External Equivalence       : 1860
+//  Targets After External Equivalence        : 1860
+//  Number of Output Faults                   : 1860
+//  Don't-care Method                         : XID
+//  Fault Workers                             : 15
+//  CPU Accounting                            : parent + all worker processes
+//  Time                                      : 0.192 sec
+//  CPU Time                                  : 2.669 sec
+//  CPU Time (CaDiCaL)                        : 1.304 sec
+//  CPU Time (BDD)                            : 0.186 sec
+//  CPU Time (Don't care)                     : 0.612 sec
+//  CPU Time (Read Fault)                     : 0.002 sec
+//--------------------------------------------------------------------------------

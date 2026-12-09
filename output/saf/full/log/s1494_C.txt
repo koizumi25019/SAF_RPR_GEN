@@ -1,0 +1,26 @@
+//--------------------------------------------------------------------------------
+//                AnalyzeFaultDetectionProbability Information
+//--------------------------------------------------------------------------------
+//  Target Circuit                            : s1494_C
+//  Name of Target Fault File                 : ../input/fault/saf/det_s1494_C.txt
+//  Fault Model                               : SAF
+//  Normal CNF Scope                          : on (affected-output TFI)
+//  Essential Assignment                      : on
+//  CaDiCaL Options                           : factor=0 luckylate=0
+//  Number of Target Faults                   : 2972
+//  Number of Equivalent Faults               : 0
+//  External Equivalence File                 : (none)
+//  External Equivalence Pairs                : 0
+//  Targets Before External Equivalence       : 2972
+//  Targets After External Equivalence        : 2972
+//  Number of Output Faults                   : 2972
+//  Don't-care Method                         : XID
+//  Fault Workers                             : 15
+//  CPU Accounting                            : parent + all worker processes
+//  Time                                      : 0.196 sec
+//  CPU Time                                  : 2.400 sec
+//  CPU Time (CaDiCaL)                        : 1.077 sec
+//  CPU Time (BDD)                            : 0.088 sec
+//  CPU Time (Don't care)                     : 0.470 sec
+//  CPU Time (Read Fault)                     : 0.004 sec
+//--------------------------------------------------------------------------------

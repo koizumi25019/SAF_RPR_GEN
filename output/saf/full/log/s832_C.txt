@@ -1,0 +1,26 @@
+//--------------------------------------------------------------------------------
+//                AnalyzeFaultDetectionProbability Information
+//--------------------------------------------------------------------------------
+//  Target Circuit                            : s832_C
+//  Name of Target Fault File                 : ../input/fault/saf/det_s832_C.txt
+//  Fault Model                               : SAF
+//  Normal CNF Scope                          : on (affected-output TFI)
+//  Essential Assignment                      : on
+//  CaDiCaL Options                           : factor=0 luckylate=0
+//  Number of Target Faults                   : 1647
+//  Number of Equivalent Faults               : 0
+//  External Equivalence File                 : (none)
+//  External Equivalence Pairs                : 0
+//  Targets Before External Equivalence       : 1647
+//  Targets After External Equivalence        : 1647
+//  Number of Output Faults                   : 1647
+//  Don't-care Method                         : XID
+//  Fault Workers                             : 1
+//  CPU Accounting                            : parent + all worker processes
+//  Time                                      : 0.446 sec
+//  CPU Time                                  : 0.495 sec
+//  CPU Time (CaDiCaL)                        : 0.186 sec
+//  CPU Time (BDD)                            : 0.026 sec
+//  CPU Time (Don't care)                     : 0.109 sec
+//  CPU Time (Read Fault)                     : 0.002 sec
+//--------------------------------------------------------------------------------

@@ -1,0 +1,26 @@
+//--------------------------------------------------------------------------------
+//                AnalyzeFaultDetectionProbability Information
+//--------------------------------------------------------------------------------
+//  Target Circuit                            : s1196_C
+//  Name of Target Fault File                 : ../input/fault/saf/det_s1196_C.txt
+//  Fault Model                               : SAF
+//  Normal CNF Scope                          : on (affected-output TFI)
+//  Essential Assignment                      : on
+//  CaDiCaL Options                           : factor=0 luckylate=0
+//  Number of Target Faults                   : 2390
+//  Number of Equivalent Faults               : 0
+//  External Equivalence File                 : (none)
+//  External Equivalence Pairs                : 0
+//  Targets Before External Equivalence       : 2390
+//  Targets After External Equivalence        : 2390
+//  Number of Output Faults                   : 2390
+//  Don't-care Method                         : XID
+//  Fault Workers                             : 15
+//  CPU Accounting                            : parent + all worker processes
+//  Time                                      : 0.861 sec
+//  CPU Time                                  : 13.121 sec
+//  CPU Time (CaDiCaL)                        : 8.180 sec
+//  CPU Time (BDD)                            : 0.930 sec
+//  CPU Time (Don't care)                     : 3.007 sec
+//  CPU Time (Read Fault)                     : 0.003 sec
+//--------------------------------------------------------------------------------

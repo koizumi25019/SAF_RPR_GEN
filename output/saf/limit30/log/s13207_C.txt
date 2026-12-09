@@ -6,6 +6,7 @@
 //  Fault Model                               : SAF
 //  Normal CNF Scope                          : on (affected-output TFI)
 //  Essential Assignment                      : on
+//  CaDiCaL Options                           : factor=0 luckylate=0
 //  Number of Target Faults                   : 9663
 //  Number of Equivalent Faults               : 16543
 //  External Equivalence File                 : (none)
@@ -16,10 +17,10 @@
 //  Don't-care Method                         : XID
 //  Fault Workers                             : 15
 //  CPU Accounting                            : parent + all worker processes
-//  Time                                      : 6.783 sec
-//  CPU Time                                  : 110.554 sec
-//  CPU Time (CaDiCaL)                        : 48.880 sec
-//  CPU Time (BDD)                            : 6.140 sec
-//  CPU Time (Don't care)                     : 23.240 sec
+//  Time                                      : 2.192 sec
+//  CPU Time                                  : 34.829 sec
+//  CPU Time (CaDiCaL)                        : 12.362 sec
+//  CPU Time (BDD)                            : 5.239 sec
+//  CPU Time (Don't care)                     : 7.472 sec
 //  CPU Time (Read Fault)                     : 0.007 sec
 //--------------------------------------------------------------------------------
