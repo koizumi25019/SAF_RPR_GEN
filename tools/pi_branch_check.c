@@ -13,6 +13,12 @@
  *   pi_only_tree(s)  = s が PI、または s の全入力が single_fanout かつ pi_only_tree
  *                      （入力側をさかのぼると、分岐しないPIだけに行き着く）
  * ネットリストは本体と同じ read_nl() で読む（FOUTは分岐ノードとして現れる）。
+ * -mffc を付けると、上の「分岐しない木」ではなく厳密なMFFCで数え直す。
+ *   MFFC(r) = r を通らずに外部出力へ届く道がない信号の集合（出力側から見た後支配木で r の部分木）
+ *   closed(r) = r の入力側の全信号（PI含む）が MFFC(r) に入る
+ *             （＝論文の「葉がすべて他へ分岐しないPI」のMFFC。内部で分かれて合流してもよい）
+ * closed な根のうち、外側に closed な根をもたない極大のものを領域とし、
+ * PI を2本以上含む領域に入るPIを数える（1本だけの領域は部分キューブが増えない）。
  * 本番バイナリ(main_*)には含めない独立ツール。
  */
 #define _POSIX_C_SOURCE 200809L
@@ -159,6 +165,92 @@ static int Classify(const NLIST* target_pi, const Analysis* a, const NLIST** tre
     return a->tree_pi_count[root->n] >= 2 ? CLASS_MERGE : CLASS_SINGLE;
 }
 
+/* ---- 厳密なMFFC（後支配木）による数え直し ---- */
+
+/* 後支配木での最も近い共通祖先。仮想の出力端 sink（深さ0）を木の根とする。 */
+static int PdomIntersect(const int* ipdom, const int* pd_depth, int x, int y)
+{
+    while (x != y) {
+        if (pd_depth[x] > pd_depth[y]) x = ipdom[x];
+        else if (pd_depth[y] > pd_depth[x]) y = ipdom[y];
+        else { x = ipdom[x]; y = ipdom[y]; }
+    }
+    return x;
+}
+
+/* 出力側から順に ipdom[u]（u から外部出力へ向かう全ての道が必ず通る最初の信号。なければ sink）を求める。 */
+static void ComputePostDominators(const Analysis* a, int sink, int* ipdom, int* pd_depth)
+{
+    ipdom[sink] = sink;
+    pd_depth[sink] = 0;
+    for (int k = n_net - 1; k >= 0; k--) {
+        int u = a->order[k];
+        int idom = -1;
+        for (int j = 0; j < nl[u].n_out; j++) {
+            int v = nl[u].out[j]->n;
+            idom = idom < 0 ? v : PdomIntersect(ipdom, pd_depth, idom, v);
+        }
+        if (a->is_po[u]) idom = idom < 0 ? sink : PdomIntersect(ipdom, pd_depth, idom, sink);
+        if (idom < 0) idom = sink; /* どこにも届かない信号 */
+        ipdom[u] = idom;
+        pd_depth[u] = pd_depth[idom] + 1;
+    }
+}
+
+/* closed[u] = u の入力側の全信号が u の後支配木の部分木に入る。
+ * 入力側の信号集合の後支配木での最小共通祖先が u 自身になることと同値で、入力→出力の順に1回で求まる。 */
+static void ComputeClosedRoots(const Analysis* a, const int* ipdom, const int* pd_depth, char* closed)
+{
+    int* cone_lca = xcalloc((size_t)n_net, sizeof(int));
+    for (int k = 0; k < n_net; k++) {
+        int u = a->order[k];
+        int cur = u;
+        for (int i = 0; i < nl[u].n_in; i++) cur = PdomIntersect(ipdom, pd_depth, cur, cone_lca[nl[u].in[i]->n]);
+        cone_lca[u] = cur;
+        closed[u] = (char)(cur == u);
+    }
+    free(cone_lca);
+}
+
+/* 厳密なMFFCでの数え直し。戻り値は領域に入るPI数が2以上のPIの数。 */
+static int ReportMffc(const Analysis* a, const char* name, int tree_merge, int list_roots, int list_pis)
+{
+    int sink = n_net;
+    int* ipdom = xcalloc((size_t)n_net + 1, sizeof(int));
+    int* pd_depth = xcalloc((size_t)n_net + 1, sizeof(int));
+    char* closed = xcalloc((size_t)n_net, 1);
+    int* region_pi = xcalloc((size_t)n_net, sizeof(int));
+    int* top_of = xcalloc((size_t)(n_pi ? n_pi : 1), sizeof(int));
+    ComputePostDominators(a, sink, ipdom, pd_depth);
+    ComputeClosedRoots(a, ipdom, pd_depth, closed);
+
+    for (int i = 0; i < n_pi; i++) {
+        int top = pi[i]->n; /* PI自身は常に closed */
+        for (int cur = ipdom[top]; cur != sink; cur = ipdom[cur]) {
+            if (closed[cur]) top = cur;
+        }
+        top_of[i] = top;
+        region_pi[top]++;
+    }
+    int merge_pi = 0, regions = 0, max_region = 0;
+    for (int i = 0; i < n_pi; i++) {
+        int count = region_pi[top_of[i]];
+        if (count >= 2) merge_pi++;
+        if (list_pis) printf("#pi,%s,%s,%s,%d\n", name, pi[i]->name, nl[top_of[i]].name, count);
+    }
+    for (int i = 0; i < n_net; i++) {
+        if (region_pi[i] < 2) continue;
+        regions++;
+        if (region_pi[i] > max_region) max_region = region_pi[i];
+        if (list_roots) printf("#root,%s,%s,%d\n", name, nl[i].name, region_pi[i]);
+    }
+    if (merge_pi < tree_merge) fprintf(stderr, "%s: mffc count %d < tree count %d (unexpected)\n", name, merge_pi, tree_merge);
+    printf("%s,%d,%d,%d,%.1f,%d,%d\n", name, n_pi, tree_merge, merge_pi,
+           n_pi ? 100.0 * merge_pi / n_pi : 0.0, regions, max_region);
+    free(ipdom); free(pd_depth); free(closed); free(region_pi); free(top_of);
+    return merge_pi;
+}
+
 static const char* BaseName(const char* path)
 {
     const char* slash = strrchr(path, '/');
@@ -168,16 +260,19 @@ static const char* BaseName(const char* path)
 static void Usage(const char* prog)
 {
     fprintf(stderr,
-            "usage: %s [-roots] [-pis] [-header] <netlist.v>...\n"
+            "usage: %s [-mffc] [-roots] [-pis] [-header] <netlist.v>...\n"
+            "  -mffc    count with exact MFFCs (internal branch/reconvergence allowed)\n"
             "  -roots   list each tree root with >=2 PIs (name, PIs, depth, |C0|, |C1|)\n"
             "  -pis     list each PI with its class and tree root\n"
             "  -header  print the CSV header line before the first circuit\n"
             "Output (one CSV line per circuit):\n"
-            "  circuit,pi,immediate,single,internal,merge,merge_pct,roots,max_cube_set\n",
+            "  circuit,pi,immediate,single,internal,merge,merge_pct,roots,max_cube_set\n"
+            "Output with -mffc:\n"
+            "  circuit,pi,tree_merge,mffc_merge,mffc_merge_pct,regions,max_region_pi\n",
             prog);
 }
 
-static int AnalyzeCircuit(char* path, int list_roots, int list_pis)
+static int AnalyzeCircuit(char* path, int list_roots, int list_pis, int mffc)
 {
     read_nl(path);
     for (int i = 0; i < n_net; i++) {
@@ -212,9 +307,13 @@ static int AnalyzeCircuit(char* path, int list_roots, int list_pis)
             const NLIST* root;
             int c = Classify(pi[i], &a, &root);
             count[c]++;
-            if (list_pis) {
+            if (list_pis && !mffc) {
                 printf("#pi,%s,%s,%s,%s\n", name, pi[i]->name, kClassName[c], root ? root->name : "");
             }
+        }
+        if (mffc) {
+            ReportMffc(&a, name, count[CLASS_MERGE], list_roots, list_pis);
+            goto done;
         }
         int roots = 0;
         double max_set = 0.0;
@@ -233,6 +332,7 @@ static int AnalyzeCircuit(char* path, int list_roots, int list_pis)
                count[CLASS_IMMEDIATE], count[CLASS_SINGLE], count[CLASS_INTERNAL], count[CLASS_MERGE],
                n_pi ? 100.0 * count[CLASS_MERGE] / n_pi : 0.0, roots, max_set);
     }
+done:
     free(a.order); free(a.pi_only_tree); free(a.tree_pi_count); free(a.depth); free(a.c0); free(a.c1); free(a.is_po);
     free_netlist();
     return ok;
@@ -240,17 +340,19 @@ static int AnalyzeCircuit(char* path, int list_roots, int list_pis)
 
 int main(int argc, char** argv)
 {
-    int list_roots = 0, list_pis = 0, header = 0, files = 0, failed = 0;
+    int list_roots = 0, list_pis = 0, header = 0, mffc = 0, files = 0, failed = 0;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "-roots") == 0) list_roots = 1;
         else if (strcmp(argv[i], "-pis") == 0) list_pis = 1;
         else if (strcmp(argv[i], "-header") == 0) header = 1;
+        else if (strcmp(argv[i], "-mffc") == 0) mffc = 1;
         else if (argv[i][0] == '-') { Usage(argv[0]); return 2; }
     }
     for (int i = 1; i < argc; i++) {
         if (argv[i][0] == '-') continue;
         if (header && files == 0) {
-            printf("circuit,pi,immediate,single,internal,merge,merge_pct,roots,max_cube_set\n");
+            printf(mffc ? "circuit,pi,tree_merge,mffc_merge,mffc_merge_pct,regions,max_region_pi\n"
+                        : "circuit,pi,immediate,single,internal,merge,merge_pct,roots,max_cube_set\n");
         }
         files++;
         /* read_nl() は1プロセスで1回だけ呼ぶ前提の作り（内部の静的領域を再初期化しない）なので、
@@ -259,7 +361,7 @@ int main(int argc, char** argv)
         pid_t child = fork();
         if (child < 0) { perror("fork"); return 2; }
         if (child == 0) {
-            int ok = AnalyzeCircuit(argv[i], list_roots, list_pis);
+            int ok = AnalyzeCircuit(argv[i], list_roots, list_pis, mffc);
             fflush(stdout);
             _exit(ok ? 0 : 1);
         }

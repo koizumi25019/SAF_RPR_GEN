@@ -111,6 +111,14 @@ if(BUILD_TESTING)
     set_tests_properties(pi_branch_check PROPERTIES PASS_REGULAR_EXPRESSION
         "c17a[.]v,5,1,0,4,0,0[.]0,0,0\ns27_C[.]v,7,0,1,4,2,28[.]6,1,2\ns5378_C[.]v,214,121,77,0,16,7[.]5,4,8\n")
 
+    add_test(NAME pi_branch_check_mffc COMMAND pi_branch_check -mffc
+        ${CMAKE_SOURCE_DIR}/tests/pi_branch/reconverge_mffc.v
+        ${CMAKE_SOURCE_DIR}/input/circuit/saf/c17a.v
+        ${CMAKE_SOURCE_DIR}/input/circuit/saf/s27_C.v
+        ${CMAKE_SOURCE_DIR}/input/circuit/saf/b20_C.v)
+    set_tests_properties(pi_branch_check_mffc PROPERTIES PASS_REGULAR_EXPRESSION
+        "reconverge_mffc[.]v,5,0,3,60[.]0,1,3\nc17a[.]v,5,0,0,0[.]0,0,0\ns27_C[.]v,7,2,2,28[.]6,1,2\nb20_C[.]v,522,0,2,0[.]4,1,2\n")
+
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
         add_test(NAME fault_equivalence COMMAND ${Python3_EXECUTABLE}

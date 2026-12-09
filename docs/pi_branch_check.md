@@ -62,6 +62,7 @@ cmake --build build --target pi_branch_check
 ./build/pi_branch_check -header input/circuit/saf/*_C.v
 ./build/pi_branch_check -roots input/circuit/saf/s5378_C.v   # 根ごとの PI数・段数・|C0|・|C1|
 ./build/pi_branch_check -pis input/circuit/saf/c17a.v        # PIごとの分類と根
+./build/pi_branch_check -mffc -header input/circuit/saf/*_C.v # 厳密なMFFCで数え直す（下記）
 ```
 
 出力は回路ごとに1行のCSV：
@@ -87,3 +88,32 @@ FFを含むネットリストは受け付けない（スキャン化した `_C` 
 
 残る43回路（c17a、b01〜b15、b20〜b22、その他のISCAS89）は `merge` が0。
 CTestの `pi_branch_check` は c17a・s27・s5378 の出力行を固定値と照合する。
+
+## 厳密なMFFCでの数え直し（`-mffc`）
+
+上の判定は「木の中で一度も分岐しない」ことを求めるので、MFFCの内部で信号が2本に分かれて再び合流する形
+（`tests/pi_branch/reconverge_mffc.v`、説明図のB2'と同じ形）は取りこぼす。
+論文の条件は「根を通らずに外部出力へ届く道が1本もない」なので、`-mffc` ではこれをそのまま求める。
+
+```text
+MFFC(r)   = r を通らずに外部出力へ届く道がない信号の集合
+            （出力側から見た後支配木で r の部分木。外部出力は仮想の出力端につなぐ）
+closed(r) = r の入力側の全信号（PI含む）が MFFC(r) に入る
+            （すなわち葉がすべて他へ分岐しないPI。内部の分岐・合流は許す）
+領域       = closed な根のうち、外側に closed な根をもたない極大のもの
+```
+
+`closed(r)` は、r の入力側の全信号の後支配木での最小共通祖先が r 自身になることと同値で、
+後支配木の構築と合わせて信号数にほぼ比例する時間で求まる（51回路の全体で約5秒）。
+領域にPIが2本以上入るとき、その領域のPIを「使えるPI」と数える（1本だけの領域は部分キューブが増えない）。
+`tree_merge` は上の分岐しない木での数、`mffc_merge` は厳密なMFFCでの数で、常に `mffc_merge >= tree_merge`。
+
+出力は回路ごとに1行のCSV：`circuit,pi,tree_merge,mffc_merge,mffc_merge_pct,regions,max_region_pi`。
+`regions` はPIを2本以上含む領域の数、`max_region_pi` はその最大のPI数。
+`-roots` で領域の根とPI数、`-pis` でPIごとの領域の根を出す。
+
+結果（51回路）：使えるPIは 86本 → 93本（PI全体の0.43%）、該当する回路は 8 → 11 回路。
+増えたのは b20・b21（各2本、根は P1,P2 の XNOR）と b22（3本）だけで、
+残りの回路は `tree_merge` と同じ。結論（このベンチマークでは効果が小さい）は変わらない。
+注意：領域にPIが2本以上入っても、根の関数が実質1変数に縮退していれば部分キューブは増えない。
+ここでは素項の数までは求めていないので、「使えるPI」は効果がありうるPIの上限である。
