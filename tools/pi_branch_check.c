@@ -9,7 +9,9 @@
  *   MERGE      : 分岐しない他のPIと合流する木に入る（拡張XIDの対象）
  *
  * 判定はレベル順に1回なぞるだけで決まる（O(信号数)）。
- *   pure(n) = n が PI、または n の全入力が「ファンアウト1」かつ pure
+ *   single_fanout(s) = s がちょうど1つのゲートだけを駆動し、外部出力でもない（分岐しない）
+ *   pi_only_tree(s)  = s が PI、または s の全入力が single_fanout かつ pi_only_tree
+ *                      （入力側をさかのぼると、分岐しないPIだけに行き着く）
  * ネットリストは本体と同じ read_nl() で読む（FOUTは分岐ノードとして現れる）。
  * 本番バイナリ(main_*)には含めない独立ツール。
  */
@@ -26,10 +28,10 @@ static const char* const kClassName[CLASS_COUNT] = { "immediate", "single", "int
 
 typedef struct {
     int* order;       /* トポロジカル順のネットID */
-    char* pure;       /* PIだけを葉にもつ分岐なしの木の根になれるか */
-    int* npi;         /* pure のとき、木に含まれるPI数 */
-    int* depth;       /* pure のとき、木の段数（PI=0） */
-    double* c0;       /* pure のとき、出力0を出す部分キューブ数（積和の展開で数える） */
+    char* pi_only_tree;   /* 入力側が「分岐しないPIだけの木」になっているか */
+    int* tree_pi_count;  /* pi_only_tree のとき、木に含まれるPI数 */
+    int* depth;       /* pi_only_tree のとき、木の段数（PI=0） */
+    double* c0;       /* pi_only_tree のとき、出力0を出す部分キューブ数（積和の展開で数える） */
     double* c1;       /* 同、出力1 */
     char* is_po;
 } Analysis;
@@ -104,53 +106,57 @@ static int IsTreeGate(int type)
 }
 
 /* 分岐しない信号：ちょうど1つのゲートだけを駆動し、POではない */
-static int IsPrivate(const NLIST* net, const Analysis* a)
+static int IsSingleFanout(const NLIST* net, const Analysis* a)
 {
     return net->n_out == 1 && !a->is_po[net->n];
 }
 
-static void ComputePure(Analysis* a)
+static void ComputePiOnlyTree(Analysis* a)
 {
     for (int k = 0; k < n_net; k++) {
         NLIST* net = &nl[a->order[k]];
         int id = net->n;
         if (net->type == IN) {
-            a->pure[id] = 1; a->npi[id] = 1; a->depth[id] = 0; a->c0[id] = 1; a->c1[id] = 1;
+            a->pi_only_tree[id] = 1; a->tree_pi_count[id] = 1; a->depth[id] = 0; a->c0[id] = 1; a->c1[id] = 1;
             continue;
         }
         int ok = IsTreeGate(net->type) && net->n_in > 0;
-        int npi = 0, depth = 0;
+        int pi_count = 0, depth = 0;
         for (int i = 0; ok && i < net->n_in; i++) {
             NLIST* in = net->in[i];
-            if (!IsPrivate(in, a) || !a->pure[in->n]) { ok = 0; break; }
-            npi += a->npi[in->n];
+            if (!IsSingleFanout(in, a) || !a->pi_only_tree[in->n]) { ok = 0; break; }
+            pi_count += a->tree_pi_count[in->n];
             if (a->depth[in->n] + 1 > depth) depth = a->depth[in->n] + 1;
         }
-        a->pure[id] = (char)ok;
+        a->pi_only_tree[id] = (char)ok;
         if (ok) {
-            a->npi[id] = npi;
+            a->tree_pi_count[id] = pi_count;
             a->depth[id] = depth;
             CombineCounts(net, a, &a->c0[id], &a->c1[id]);
         }
     }
 }
 
-/* PIから、分岐せず pure のまま進める最後の信号（そのPIを含む極大の木の根）を返す。 */
-static const NLIST* TreeRoot(const NLIST* start, const Analysis* a)
+/* target_pi から、分岐せず pi_only_tree のまま進める最後の信号（そのPIを含む極大の木の根）を返す。 */
+static const NLIST* TreeRoot(const NLIST* target_pi, const Analysis* a)
 {
-    const NLIST* net = start;
-    while (IsPrivate(net, a) && a->pure[net->out[0]->n]) net = net->out[0];
-    return net;
+    const NLIST* current_signal = target_pi;
+    while (IsSingleFanout(current_signal, a)) {
+        const NLIST* next_gate = current_signal->out[0];
+        if (!a->pi_only_tree[next_gate->n]) break;
+        current_signal = next_gate;
+    }
+    return current_signal;
 }
 
-static int Classify(const NLIST* in, const Analysis* a, const NLIST** root)
+static int Classify(const NLIST* target_pi, const Analysis* a, const NLIST** tree_root)
 {
-    *root = NULL;
-    if (!IsPrivate(in, a)) return CLASS_IMMEDIATE;
-    const NLIST* top = TreeRoot(in, a);
-    *root = top;
-    if (top == in) return CLASS_INTERNAL;
-    return a->npi[top->n] >= 2 ? CLASS_MERGE : CLASS_SINGLE;
+    *tree_root = NULL;
+    if (!IsSingleFanout(target_pi, a)) return CLASS_IMMEDIATE;
+    const NLIST* root = TreeRoot(target_pi, a);
+    *tree_root = root;
+    if (root == target_pi) return CLASS_INTERNAL;
+    return a->tree_pi_count[root->n] >= 2 ? CLASS_MERGE : CLASS_SINGLE;
 }
 
 static const char* BaseName(const char* path)
@@ -183,8 +189,8 @@ static int AnalyzeCircuit(char* path, int list_roots, int list_pis)
     }
     Analysis a = {
         .order = xcalloc((size_t)n_net, sizeof(int)),
-        .pure = xcalloc((size_t)n_net, 1),
-        .npi = xcalloc((size_t)n_net, sizeof(int)),
+        .pi_only_tree = xcalloc((size_t)n_net, 1),
+        .tree_pi_count = xcalloc((size_t)n_net, sizeof(int)),
         .depth = xcalloc((size_t)n_net, sizeof(int)),
         .c0 = xcalloc((size_t)n_net, sizeof(double)),
         .c1 = xcalloc((size_t)n_net, sizeof(double)),
@@ -199,7 +205,7 @@ static int AnalyzeCircuit(char* path, int list_roots, int list_pis)
         if (p->type == FOUT) a.is_po[p->in[0]->n] = 1;
     }
     if (ok) {
-        ComputePure(&a);
+        ComputePiOnlyTree(&a);
         const char* name = BaseName(path);
         int count[CLASS_COUNT] = { 0 };
         for (int i = 0; i < n_pi; i++) {
@@ -214,20 +220,20 @@ static int AnalyzeCircuit(char* path, int list_roots, int list_pis)
         double max_set = 0.0;
         for (int i = 0; i < n_net; i++) {
             const NLIST* net = &nl[i];
-            if (!a.pure[i] || net->type == IN || a.npi[i] < 2) continue;
-            if (IsPrivate(net, &a) && a.pure[net->out[0]->n]) continue; /* 極大でない */
+            if (!a.pi_only_tree[i] || net->type == IN || a.tree_pi_count[i] < 2) continue;
+            if (IsSingleFanout(net, &a) && a.pi_only_tree[net->out[0]->n]) continue; /* 極大でない */
             roots++;
             if (a.c0[i] > max_set) max_set = a.c0[i];
             if (a.c1[i] > max_set) max_set = a.c1[i];
             if (list_roots) {
-                printf("#root,%s,%s,%d,%d,%.0f,%.0f\n", name, net->name, a.npi[i], a.depth[i], a.c0[i], a.c1[i]);
+                printf("#root,%s,%s,%d,%d,%.0f,%.0f\n", name, net->name, a.tree_pi_count[i], a.depth[i], a.c0[i], a.c1[i]);
             }
         }
         printf("%s,%d,%d,%d,%d,%d,%.1f,%d,%.0f\n", name, n_pi,
                count[CLASS_IMMEDIATE], count[CLASS_SINGLE], count[CLASS_INTERNAL], count[CLASS_MERGE],
                n_pi ? 100.0 * count[CLASS_MERGE] / n_pi : 0.0, roots, max_set);
     }
-    free(a.order); free(a.pure); free(a.npi); free(a.depth); free(a.c0); free(a.c1); free(a.is_po);
+    free(a.order); free(a.pi_only_tree); free(a.tree_pi_count); free(a.depth); free(a.c0); free(a.c1); free(a.is_po);
     free_netlist();
     return ok;
 }

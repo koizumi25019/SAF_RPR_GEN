@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 1150" width="830" height="1150" role="img" aria-labelledby="t d">
+<title id="t">PI 1本の分類フローチャート（pi_branch_check）</title><desc id="d">外部入力 target_pi を、即分岐・相手が内部信号・合流・1本だけの木の4つに分類する手順。</desc>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1d1622"/></marker><marker id="arh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e0506c"/></marker></defs>
+<rect width="830" height="1150" fill="#ffffff"/>
+<text x="24" y="36" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="18" fill="#1d1622" text-anchor="start" font-weight="700">PI 1本の分類（pi_branch_check の Classify）</text>
+<g id="start" class="fn">
+<rect x="120.0" y="60.0" width="300" height="44" rx="22.0" fill="#ffffff" stroke="#1d1622" stroke-width="1.6"/>
+<text x="270" y="87.22" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="15" fill="#1d1622" text-anchor="middle" font-weight="400">target_pi（調べる外部入力）</text>
+</g>
+<g id="e_start" class="fe">
+<path d="M270 104V130" fill="none" stroke="#1d1622" stroke-width="1.6" marker-end="url(#ar)"/>
+</g>
+<g id="d1" class="fn">
+<path d="M270 130L460 192L270 254L80 192Z" fill="#f3eef7" stroke="#1d1622" stroke-width="1.6"/>
+<text x="270" y="187.80949999999999" font-family="'JetBrains Mono','Consolas','Menlo',monospace" font-size="14" fill="#1d1622" text-anchor="middle" font-weight="400">single_fanout(target_pi) ?</text>
+<text x="270" y="206.5" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="12.5" fill="#6b5f73" text-anchor="middle" font-weight="400">target_pi は分岐しない？</text>
+</g>
+<g id="e_d1n" class="fe">
+<path d="M460 192H595" fill="none" stroke="#1d1622" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="472" y="182" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="13" fill="#6b5f73" text-anchor="start" font-weight="400">いいえ</text>
+</g>
+<g id="imm" class="fn">
+<rect x="595.0" y="164.0" width="210" height="56" rx="8" fill="#5d4d66" stroke="#5d4d66" stroke-width="1.6"/>
+<text x="700" y="188.143" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="700">即分岐</text>
+<text x="700" y="208.12399999999997" font-family="'JetBrains Mono','Consolas','Menlo',monospace" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="400">immediate</text>
+</g>
+<g id="e_d1y" class="fe">
+<path d="M270 254V286" fill="none" stroke="#1d1622" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="280" y="276" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="13" fill="#6b5f73" text-anchor="start" font-weight="400">はい</text>
+</g>
+<g id="set" class="fn">
+<rect x="110.0" y="287.0" width="320" height="46" rx="8" fill="#ffffff" stroke="#1d1622" stroke-width="1.6"/>
+<text x="270" y="314.872" font-family="'JetBrains Mono','Consolas','Menlo',monospace" font-size="14" fill="#1d1622" text-anchor="middle" font-weight="400">current_signal ← target_pi</text>
+</g>
+<g id="e_set" class="fe">
+<path d="M270 333V376" fill="none" stroke="#1d1622" stroke-width="1.6" marker-end="url(#ar)"/>
+</g>
+<g id="d2" class="fn">
+<path d="M270 376L500 462L270 548L40 462Z" fill="#f3eef7" stroke="#1d1622" stroke-width="1.6"/>
+<text x="270" y="447.848" font-family="'JetBrains Mono','Consolas','Menlo',monospace" font-size="13.5" fill="#1d1622" text-anchor="middle" font-weight="400">single_fanout(current_signal)</text>
+<text x="270" y="467.423" font-family="'JetBrains Mono','Consolas','Menlo',monospace" font-size="13.5" fill="#1d1622" text-anchor="middle" font-weight="400">かつ pi_only_tree(next_gate) ?</text>
+<text x="270" y="485.925" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="12.5" fill="#6b5f73" text-anchor="middle" font-weight="400">next_gate = current_signal の出力先ゲート</text>
+</g>
+<g id="e_d2y" class="fe">
+<path d="M500 462H588" fill="none" stroke="#1d1622" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="512" y="452" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="13" fill="#6b5f73" text-anchor="start" font-weight="400">はい</text>
+</g>
+<g id="step" class="fn">
+<rect x="588.0" y="438.0" width="224" height="48" rx="8" fill="#ffffff" stroke="#1d1622" stroke-width="1.6"/>
+<text x="700" y="466.524" font-family="'JetBrains Mono','Consolas','Menlo',monospace" font-size="13" fill="#1d1622" text-anchor="middle" font-weight="400">current_signal ← next_gate</text>
+</g>
+<g id="e_loop" class="fe">
+<path d="M700 438V356H276" fill="none" stroke="#1d1622" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="710" y="400" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="13" fill="#6b5f73" text-anchor="start" font-weight="400">1段進めて</text>
+<text x="710" y="418" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="13" fill="#6b5f73" text-anchor="start" font-weight="400">もう一度判定</text>
+</g>
+<g id="e_d2n" class="fe">
+<path d="M270 548V586" fill="none" stroke="#1d1622" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="280" y="574" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="13" fill="#6b5f73" text-anchor="start" font-weight="400">いいえ（ここで止まる）</text>
+</g>
+<g id="root" class="fn">
+<rect x="120.0" y="587.0" width="300" height="46" rx="8" fill="#ffffff" stroke="#1d1622" stroke-width="1.6"/>
+<text x="270" y="614.8720000000001" font-family="'JetBrains Mono','Consolas','Menlo',monospace" font-size="14" fill="#1d1622" text-anchor="middle" font-weight="400">tree_root ← current_signal</text>
+</g>
+<g id="e_root" class="fe">
+<path d="M270 633V664" fill="none" stroke="#1d1622" stroke-width="1.6" marker-end="url(#ar)"/>
+</g>
+<g id="d3" class="fn">
+<path d="M270 664L460 718L270 772L80 718Z" fill="#f3eef7" stroke="#1d1622" stroke-width="1.6"/>
+<text x="270" y="713.8095000000001" font-family="'JetBrains Mono','Consolas','Menlo',monospace" font-size="14" fill="#1d1622" text-anchor="middle" font-weight="400">tree_root = target_pi ?</text>
+<text x="270" y="732.5" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="12.5" fill="#6b5f73" text-anchor="middle" font-weight="400">1段も進めなかった？</text>
+</g>
+<g id="e_d3y" class="fe">
+<path d="M460 718H595" fill="none" stroke="#1d1622" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="472" y="708" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="13" fill="#6b5f73" text-anchor="start" font-weight="400">はい</text>
+</g>
+<g id="internal" class="fn">
+<rect x="595.0" y="690.0" width="210" height="56" rx="8" fill="#ddd0e8" stroke="#ddd0e8" stroke-width="1.6"/>
+<text x="700" y="714.143" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="16" fill="#1d1622" text-anchor="middle" font-weight="700">相手が内部信号</text>
+<text x="700" y="734.124" font-family="'JetBrains Mono','Consolas','Menlo',monospace" font-size="13" fill="#1d1622" text-anchor="middle" font-weight="400">internal</text>
+</g>
+<g id="e_d3n" class="fe">
+<path d="M270 772V806" fill="none" stroke="#1d1622" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="280" y="794" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="13" fill="#6b5f73" text-anchor="start" font-weight="400">いいえ</text>
+</g>
+<g id="d4" class="fn">
+<path d="M270 806L470 866L270 926L70 866Z" fill="#f3eef7" stroke="#1d1622" stroke-width="1.6"/>
+<text x="270" y="861.8095000000001" font-family="'JetBrains Mono','Consolas','Menlo',monospace" font-size="14" fill="#1d1622" text-anchor="middle" font-weight="400">tree_pi_count(tree_root) ≥ 2 ?</text>
+<text x="270" y="880.5" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="12.5" fill="#6b5f73" text-anchor="middle" font-weight="400">木に PI が2本以上入っている？</text>
+</g>
+<g id="e_d4y" class="fe">
+<path d="M470 866H595" fill="none" stroke="#1d1622" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="482" y="856" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="13" fill="#6b5f73" text-anchor="start" font-weight="400">はい</text>
+</g>
+<g id="merge" class="fn">
+<rect x="595.0" y="838.0" width="210" height="56" rx="8" fill="#e0506c" stroke="#e0506c" stroke-width="1.6"/>
+<text x="700" y="862.143" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="700">合流（拡張XIDの対象）</text>
+<text x="700" y="882.124" font-family="'JetBrains Mono','Consolas','Menlo',monospace" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="400">merge</text>
+</g>
+<g id="e_d4n" class="fe">
+<path d="M270 926V958" fill="none" stroke="#1d1622" stroke-width="1.6" marker-end="url(#ar)"/>
+<text x="280" y="946" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="13" fill="#6b5f73" text-anchor="start" font-weight="400">いいえ</text>
+</g>
+<g id="single" class="fn">
+<rect x="150.0" y="958.0" width="240" height="56" rx="8" fill="#8f7aa8" stroke="#8f7aa8" stroke-width="1.6"/>
+<text x="270" y="982.143" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="16" fill="#ffffff" text-anchor="middle" font-weight="700">1本だけの木（INV/BUF列）</text>
+<text x="270" y="1002.124" font-family="'JetBrains Mono','Consolas','Menlo',monospace" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="400">single</text>
+</g>
+<line x1="24" y1="1036" x2="806" y2="1036" stroke="#d6cede"/>
+<text x="24" y="1064" font-family="'JetBrains Mono','Consolas','Menlo',monospace" font-size="13.5" fill="#1d1622" text-anchor="start" font-weight="600">single_fanout(s)</text>
+<text x="190" y="1064" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="13.5" fill="#1d1622" text-anchor="start" font-weight="400">s がちょうど1つのゲートだけを駆動し、外部出力でもない（分岐しない）</text>
+<text x="24" y="1090" font-family="'JetBrains Mono','Consolas','Menlo',monospace" font-size="13.5" fill="#1d1622" text-anchor="start" font-weight="600">pi_only_tree(s)</text>
+<text x="190" y="1090" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="13.5" fill="#1d1622" text-anchor="start" font-weight="400">s が PI、または s の全入力が single_fanout かつ pi_only_tree</text>
+<text x="24" y="1116" font-family="'JetBrains Mono','Consolas','Menlo',monospace" font-size="13.5" fill="#1d1622" text-anchor="start" font-weight="600">tree_pi_count(s)</text>
+<text x="190" y="1116" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="13.5" fill="#1d1622" text-anchor="start" font-weight="400">s の入力側の木に入っている PI の本数</text>
+<text x="24" y="1142" font-family="'JetBrains Mono','Consolas','Menlo',monospace" font-size="13.5" fill="#1d1622" text-anchor="start" font-weight="600">next_gate</text>
+<text x="190" y="1142" font-family="'Noto Sans JP','Hiragino Sans','Yu Gothic','Meiryo',sans-serif" font-size="13.5" fill="#1d1622" text-anchor="start" font-weight="400">current_signal がつながっている、ただ1つのゲート</text>
+</svg>
