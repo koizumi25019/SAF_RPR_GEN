@@ -283,4 +283,5 @@ ctest --test-dir build --output-on-failure
 - [calc F](docs/calc_f.md)：ランダムパターンによる故障検出率F・検出効率E（`-calc_f`指定時のみ）
 - [故障単位の並列化](docs/fault_parallel.md)
 - [実装とブランチ構成](docs/architecture.md)
+- [拡張XIDの適用余地の簡易判定](docs/pi_branch_check.md)：`build/pi_branch_check`（独立ツール、本番バイナリ外）
 - [期待値の生成・比較条件](tests/expected/saf/README.md)

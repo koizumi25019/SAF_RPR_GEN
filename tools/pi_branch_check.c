@@ -1,0 +1,268 @@
+/* pi_branch_check: 拡張XID（構造ベースXIDにおけるテストキューブの部分列挙）が
+ * 効きそうかを、回路構造だけから見積もる簡易判定ツール。
+ *
+ * 拡張XIDが働くのは「分岐しない外部入力(PI)だけを葉にもつ木」の根（みなし外部入力）で、
+ * その木に2本以上のPIが合流しているときだけである。各PIを次の4つに分類する。
+ *   IMMEDIATE  : PI自体が分岐する（ファンアウト2以上、またはPOでもある）
+ *   SINGLE     : 分岐せずに進むが、木に入るPIは自分1本だけ（INV/BUFの列）
+ *   INTERNAL   : 分岐しないが、最初の合流相手が内部信号（PIだけの木にならない）
+ *   MERGE      : 分岐しない他のPIと合流する木に入る（拡張XIDの対象）
+ *
+ * 判定はレベル順に1回なぞるだけで決まる（O(信号数)）。
+ *   pure(n) = n が PI、または n の全入力が「ファンアウト1」かつ pure
+ * ネットリストは本体と同じ read_nl() で読む（FOUTは分岐ノードとして現れる）。
+ * 本番バイナリ(main_*)には含めない独立ツール。
+ */
+#define _POSIX_C_SOURCE 200809L
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#include "netlist/netlist.h"
+
+enum { CLASS_IMMEDIATE, CLASS_SINGLE, CLASS_INTERNAL, CLASS_MERGE, CLASS_COUNT };
+static const char* const kClassName[CLASS_COUNT] = { "immediate", "single", "internal", "merge" };
+
+typedef struct {
+    int* order;       /* トポロジカル順のネットID */
+    char* pure;       /* PIだけを葉にもつ分岐なしの木の根になれるか */
+    int* npi;         /* pure のとき、木に含まれるPI数 */
+    int* depth;       /* pure のとき、木の段数（PI=0） */
+    double* c0;       /* pure のとき、出力0を出す部分キューブ数（積和の展開で数える） */
+    double* c1;       /* 同、出力1 */
+    char* is_po;
+} Analysis;
+
+static void* xcalloc(size_t n, size_t size)
+{
+    void* p = calloc(n ? n : 1, size);
+    if (!p) { fprintf(stderr, "pi_branch_check: out of memory\n"); exit(2); }
+    return p;
+}
+
+/* 入力数0の信号から Kahn 法でトポロジカル順を作る。組合せ回路を前提とする。 */
+static int TopologicalOrder(int* order)
+{
+    int* remain = xcalloc((size_t)n_net, sizeof(int));
+    int head = 0, tail = 0;
+    for (int i = 0; i < n_net; i++) {
+        remain[i] = nl[i].n_in;
+        if (remain[i] == 0) order[tail++] = i;
+    }
+    while (head < tail) {
+        NLIST* net = &nl[order[head++]];
+        for (int k = 0; k < net->n_out; k++) {
+            int next = net->out[k]->n;
+            if (--remain[next] == 0) order[tail++] = next;
+        }
+    }
+    free(remain);
+    return tail == n_net;
+}
+
+/* 子の (c0,c1) から自分の (c0,c1) を求める。木の中では入力どうしの台が重ならないので、
+ * AND の1 は直積、0 は和になる（OR は双対）。AND/OR/INV/BUF だけの木では素項の数に一致する。
+ * EXOR は排他的な組み合わせで数えるので、素項数ではなく被覆の大きさ（上界）になる。 */
+static void CombineCounts(const NLIST* net, const Analysis* a, double* out0, double* out1)
+{
+    int type = net->type;
+    double z, o;
+    if (type == AND || type == NAND || type == OR || type == NOR) {
+        int and_like = (type == AND || type == NAND);
+        double prod = 1.0, sum = 0.0;
+        for (int i = 0; i < net->n_in; i++) {
+            int id = net->in[i]->n;
+            prod *= and_like ? a->c1[id] : a->c0[id];
+            sum  += and_like ? a->c0[id] : a->c1[id];
+        }
+        if (and_like) { o = prod; z = sum; } else { o = sum; z = prod; }
+        if (type == NAND || type == NOR) { double t = z; z = o; o = t; }
+    } else if (type == EXOR || type == EXNOR) {
+        z = a->c0[net->in[0]->n];
+        o = a->c1[net->in[0]->n];
+        for (int i = 1; i < net->n_in; i++) {
+            int id = net->in[i]->n;
+            double nz = z * a->c0[id] + o * a->c1[id];
+            double no = z * a->c1[id] + o * a->c0[id];
+            z = nz; o = no;
+        }
+        if (type == EXNOR) { double t = z; z = o; o = t; }
+    } else { /* BUF, FOUT, INV */
+        z = a->c0[net->in[0]->n];
+        o = a->c1[net->in[0]->n];
+        if (type == INV) { double t = z; z = o; o = t; }
+    }
+    *out0 = z;
+    *out1 = o;
+}
+
+static int IsTreeGate(int type)
+{
+    return type == BUF || type == INV || type == FOUT || type == AND || type == NAND ||
+           type == OR || type == NOR || type == EXOR || type == EXNOR;
+}
+
+/* 分岐しない信号：ちょうど1つのゲートだけを駆動し、POではない */
+static int IsPrivate(const NLIST* net, const Analysis* a)
+{
+    return net->n_out == 1 && !a->is_po[net->n];
+}
+
+static void ComputePure(Analysis* a)
+{
+    for (int k = 0; k < n_net; k++) {
+        NLIST* net = &nl[a->order[k]];
+        int id = net->n;
+        if (net->type == IN) {
+            a->pure[id] = 1; a->npi[id] = 1; a->depth[id] = 0; a->c0[id] = 1; a->c1[id] = 1;
+            continue;
+        }
+        int ok = IsTreeGate(net->type) && net->n_in > 0;
+        int npi = 0, depth = 0;
+        for (int i = 0; ok && i < net->n_in; i++) {
+            NLIST* in = net->in[i];
+            if (!IsPrivate(in, a) || !a->pure[in->n]) { ok = 0; break; }
+            npi += a->npi[in->n];
+            if (a->depth[in->n] + 1 > depth) depth = a->depth[in->n] + 1;
+        }
+        a->pure[id] = (char)ok;
+        if (ok) {
+            a->npi[id] = npi;
+            a->depth[id] = depth;
+            CombineCounts(net, a, &a->c0[id], &a->c1[id]);
+        }
+    }
+}
+
+/* PIから、分岐せず pure のまま進める最後の信号（そのPIを含む極大の木の根）を返す。 */
+static const NLIST* TreeRoot(const NLIST* start, const Analysis* a)
+{
+    const NLIST* net = start;
+    while (IsPrivate(net, a) && a->pure[net->out[0]->n]) net = net->out[0];
+    return net;
+}
+
+static int Classify(const NLIST* in, const Analysis* a, const NLIST** root)
+{
+    *root = NULL;
+    if (!IsPrivate(in, a)) return CLASS_IMMEDIATE;
+    const NLIST* top = TreeRoot(in, a);
+    *root = top;
+    if (top == in) return CLASS_INTERNAL;
+    return a->npi[top->n] >= 2 ? CLASS_MERGE : CLASS_SINGLE;
+}
+
+static const char* BaseName(const char* path)
+{
+    const char* slash = strrchr(path, '/');
+    return slash ? slash + 1 : path;
+}
+
+static void Usage(const char* prog)
+{
+    fprintf(stderr,
+            "usage: %s [-roots] [-pis] [-header] <netlist.v>...\n"
+            "  -roots   list each tree root with >=2 PIs (name, PIs, depth, |C0|, |C1|)\n"
+            "  -pis     list each PI with its class and tree root\n"
+            "  -header  print the CSV header line before the first circuit\n"
+            "Output (one CSV line per circuit):\n"
+            "  circuit,pi,immediate,single,internal,merge,merge_pct,roots,max_cube_set\n",
+            prog);
+}
+
+static int AnalyzeCircuit(char* path, int list_roots, int list_pis)
+{
+    read_nl(path);
+    for (int i = 0; i < n_net; i++) {
+        if (nl[i].type == DFF || nl[i].type == RDFF || nl[i].type == DFFS || nl[i].type == RDFFS) {
+            fprintf(stderr, "%s: contains flip-flops; use the full-scan (_C) netlist\n", path);
+            free_netlist();
+            return 0;
+        }
+    }
+    Analysis a = {
+        .order = xcalloc((size_t)n_net, sizeof(int)),
+        .pure = xcalloc((size_t)n_net, 1),
+        .npi = xcalloc((size_t)n_net, sizeof(int)),
+        .depth = xcalloc((size_t)n_net, sizeof(int)),
+        .c0 = xcalloc((size_t)n_net, sizeof(double)),
+        .c1 = xcalloc((size_t)n_net, sizeof(double)),
+        .is_po = xcalloc((size_t)n_net, 1),
+    };
+    int ok = TopologicalOrder(a.order);
+    if (!ok) fprintf(stderr, "%s: combinational loop detected\n", path);
+    for (int i = 0; ok && i < n_po; i++) {
+        /* PO が分岐する場合 read_nl は po[] を FOUT に付け替えるので、元の幹も PO として扱う */
+        const NLIST* p = po[i];
+        a.is_po[p->n] = 1;
+        if (p->type == FOUT) a.is_po[p->in[0]->n] = 1;
+    }
+    if (ok) {
+        ComputePure(&a);
+        const char* name = BaseName(path);
+        int count[CLASS_COUNT] = { 0 };
+        for (int i = 0; i < n_pi; i++) {
+            const NLIST* root;
+            int c = Classify(pi[i], &a, &root);
+            count[c]++;
+            if (list_pis) {
+                printf("#pi,%s,%s,%s,%s\n", name, pi[i]->name, kClassName[c], root ? root->name : "");
+            }
+        }
+        int roots = 0;
+        double max_set = 0.0;
+        for (int i = 0; i < n_net; i++) {
+            const NLIST* net = &nl[i];
+            if (!a.pure[i] || net->type == IN || a.npi[i] < 2) continue;
+            if (IsPrivate(net, &a) && a.pure[net->out[0]->n]) continue; /* 極大でない */
+            roots++;
+            if (a.c0[i] > max_set) max_set = a.c0[i];
+            if (a.c1[i] > max_set) max_set = a.c1[i];
+            if (list_roots) {
+                printf("#root,%s,%s,%d,%d,%.0f,%.0f\n", name, net->name, a.npi[i], a.depth[i], a.c0[i], a.c1[i]);
+            }
+        }
+        printf("%s,%d,%d,%d,%d,%d,%.1f,%d,%.0f\n", name, n_pi,
+               count[CLASS_IMMEDIATE], count[CLASS_SINGLE], count[CLASS_INTERNAL], count[CLASS_MERGE],
+               n_pi ? 100.0 * count[CLASS_MERGE] / n_pi : 0.0, roots, max_set);
+    }
+    free(a.order); free(a.pure); free(a.npi); free(a.depth); free(a.c0); free(a.c1); free(a.is_po);
+    free_netlist();
+    return ok;
+}
+
+int main(int argc, char** argv)
+{
+    int list_roots = 0, list_pis = 0, header = 0, files = 0, failed = 0;
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "-roots") == 0) list_roots = 1;
+        else if (strcmp(argv[i], "-pis") == 0) list_pis = 1;
+        else if (strcmp(argv[i], "-header") == 0) header = 1;
+        else if (argv[i][0] == '-') { Usage(argv[0]); return 2; }
+    }
+    for (int i = 1; i < argc; i++) {
+        if (argv[i][0] == '-') continue;
+        if (header && files == 0) {
+            printf("circuit,pi,immediate,single,internal,merge,merge_pct,roots,max_cube_set\n");
+        }
+        files++;
+        /* read_nl() は1プロセスで1回だけ呼ぶ前提の作り（内部の静的領域を再初期化しない）なので、
+           回路ごとに子プロセスで読む。出力順は引数順のまま。 */
+        fflush(stdout);
+        pid_t child = fork();
+        if (child < 0) { perror("fork"); return 2; }
+        if (child == 0) {
+            int ok = AnalyzeCircuit(argv[i], list_roots, list_pis);
+            fflush(stdout);
+            _exit(ok ? 0 : 1);
+        }
+        int status = 0;
+        if (waitpid(child, &status, 0) < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+            fprintf(stderr, "%s: analysis failed\n", argv[i]);
+            failed = 1;
+        }
+    }
+    if (files == 0) { Usage(argv[0]); return 2; }
+    return failed ? 1 : 0;
+}

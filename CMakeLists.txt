@@ -68,6 +68,11 @@ target_compile_options(main_release PRIVATE -O3 -DNDEBUG -fcommon)
 target_include_directories(main_release PRIVATE ${COMMON_INCLUDES})
 target_link_libraries(main_release cadical cudd gmp m stdc++)
 
+# 拡張XIDの適用余地を回路構造から見積もる独立ツール（本番バイナリには含めない）
+add_executable(pi_branch_check tools/pi_branch_check.c src/netlist/netlist.c)
+target_compile_options(pi_branch_check PRIVATE -O2 -fcommon)
+target_include_directories(pi_branch_check PRIVATE ${CMAKE_SOURCE_DIR}/src)
+
 include(CTest)
 if(BUILD_TESTING)
     add_executable(target_order_test
@@ -98,6 +103,13 @@ if(BUILD_TESTING)
     target_include_directories(coverage_model_test PRIVATE ${CMAKE_SOURCE_DIR}/src)
     target_link_libraries(coverage_model_test gmp m)
     add_test(NAME coverage_model COMMAND coverage_model_test)
+
+    add_test(NAME pi_branch_check COMMAND pi_branch_check
+        ${CMAKE_SOURCE_DIR}/input/circuit/saf/c17a.v
+        ${CMAKE_SOURCE_DIR}/input/circuit/saf/s27_C.v
+        ${CMAKE_SOURCE_DIR}/input/circuit/saf/s5378_C.v)
+    set_tests_properties(pi_branch_check PROPERTIES PASS_REGULAR_EXPRESSION
+        "c17a[.]v,5,1,0,4,0,0[.]0,0,0\ns27_C[.]v,7,0,1,4,2,28[.]6,1,2\ns5378_C[.]v,214,121,77,0,16,7[.]5,4,8\n")
 
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
