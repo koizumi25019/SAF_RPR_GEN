@@ -19,6 +19,9 @@
 #define FM_SAF 0
 #define FM_TDF 1  /**< LOC: PI shared between frames; DFF state captured from frame 1 */
 
+/** -abort_time に指定できる最小の上限（秒）。0は無制限 */
+#define ABORT_TIME_MIN_SECONDS 1.0
+
 #define		YES				1
 #define		NO				0
 
@@ -58,6 +61,7 @@ typedef struct Option
 	FILES			      file;			      /**< ファイル */
     int jobs;       /**< -jobs 1..256、既定1 */
     int progress;   /**< -progress on|off、既定on */
+    double abort_time; /**< -abort_time 秒。故障1個あたりの壁時計時間の上限。0は無制限（既定）、指定は1秒以上 */
     int fault_model; /**< -saf / -tdf、既定SAF */
     char* cube_fdp_max_text; /**< NULLならキューブ保存のFDP上限なし */
     mpf_t cube_fdp_max; /**< 指定時のみ初期化。FDPと同じ精度で比較する */

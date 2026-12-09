@@ -20,7 +20,42 @@ def projection(path):
                       for row in csv.DictReader(file))
 
 
-def check_binary(binary, output):
+HEAVY_CIRCUIT = ROOT / 'input/circuit/saf/b07_C.v'
+HEAVY_FAULT = 'R182_U17 sa0'  # 無制限で数秒かかり、1秒では完了しない故障
+
+
+def run_heavy(binary, directory, extra):
+    directory.mkdir()
+    fault_file = directory / 'fault.txt'
+    fault_file.write_text(HEAVY_FAULT + '\n')
+    result = subprocess.run(
+        [str(binary), '-net', str(HEAVY_CIRCUIT), '-fault', str(fault_file),
+         '-fdp', str(directory / 'fdp.csv'), '-log', str(directory / 'time.log'),
+         '-progress', 'off', *extra],
+        cwd=ROOT, capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, (directory.name, result.stdout + result.stderr)
+    with (directory / 'fdp.csv').open() as file:
+        rows = list(csv.DictReader(file))
+    assert len(rows) == 1, directory.name
+    return rows[0]
+
+
+def check_abort_time(binary, output):
+    """1秒の上限で打ち切られ、FDPが完全列挙の下界になることを確認する。"""
+    full = run_heavy(binary, output / 'abort_time_full', ())
+    assert full['complete'] == '1', full
+    for label, extra in (('abort_time_cut_cli', ('-abort_time', '1')),
+                         ('abort_time_cut_jobs', ('-abort_time', '1', '-jobs', '2'))):
+        cut = run_heavy(binary, output / label, extra)
+        assert cut['complete'] == '0', (label, cut)
+        assert int(cut['cube_cnt']) >= 1 and int(cut['cube_cnt']) < int(full['cube_cnt']), (label, cut, full)
+        assert 0 < float(cut['fdp']) < float(full['fdp']), (label, cut, full)
+    # 上限を十分大きくすれば打ち切られず、完全列挙と同じFDPになる
+    wide = run_heavy(binary, output / 'abort_time_wide', ('-abort_time', '3600'))
+    assert wide['complete'] == '1' and wide['fdp'] == full['fdp'], (wide, full)
+
+
+def check_binary(binary, output, heavy=False):
     output.mkdir(parents=True)
     env = dict(os.environ)
 
@@ -57,7 +92,7 @@ def check_binary(binary, output):
     result = subprocess.run([str(binary)], env=env, capture_output=True, text=True, timeout=5)
     assert result.returncode == 1 and 'no netlist file' in result.stdout + result.stderr
 
-    for option in ('-net', '-fault', '-equiv', '-log', '-fdp', '-cube', '-set', '-limit'):
+    for option in ('-net', '-fault', '-equiv', '-log', '-fdp', '-cube', '-set', '-limit', '-abort_time'):
         name = option[1:]
         run(name + '_missing_cli', (option,), error=option)
         run(name + '_empty_cli', (option, ''), error=option)
@@ -78,6 +113,16 @@ def check_binary(binary, output):
         run('unlimited_cli_' + value, ('-limit', value), complete=True)
         run('unlimited_set_' + value, settings=f'-limit\t{value}\r\n', complete=True)
     run('positive_limit', ('-limit', '1'))
+
+    # -abort_time: 故障1個あたりの壁時計時間の上限。0は無制限、指定できる最小値は1秒
+    for index, value in enumerate(('invalid', '-1', '-0.5', '0.5', '0.999', '1x', 'nan', 'inf')):
+        run(f'abort_time_invalid_cli_{index}', ('-abort_time', value), error='-abort_time')
+        run(f'abort_time_invalid_set_{index}', settings=f'-abort_time {value}\n', error='-abort_time')
+    for value in ('0', '0.0', '1', '1.5', '3600', '1e3'):
+        run('abort_time_unbounded_cli_' + value, ('-abort_time', value), complete=True)
+        run('abort_time_unbounded_set_' + value, settings=f'-abort_time\t{value}\r\n', complete=True)
+    if heavy:
+        check_abort_time(binary, output)
     run('explicit_faults', ('-fault', str(ROOT / 'input/fault/saf/c17a_rep.txt')))
 
     fixture = output / 'fixtures'
@@ -105,10 +150,10 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='fdp_options_paths_') as temporary:
         output = Path(temporary)
-        check_binary(args.binary.resolve(), output / 'release')
+        check_binary(args.binary.resolve(), output / 'release', heavy=True)
         if args.debug:
             check_binary(args.debug.resolve(), output / 'debug')
-    print('Missing values, required settings, optional faults, limits and circuit names: PASS')
+    print('Missing values, required settings, optional faults, limits, abort_time and circuit names: PASS')
 
 
 if __name__ == '__main__':
