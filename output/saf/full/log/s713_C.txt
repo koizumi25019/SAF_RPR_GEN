@@ -1,0 +1,26 @@
+//--------------------------------------------------------------------------------
+//                AnalyzeFaultDetectionProbability Information
+//--------------------------------------------------------------------------------
+//  Target Circuit                            : s713_C
+//  Name of Target Fault File                 : ../input/fault/saf/det_s713_C.txt
+//  Fault Model                               : SAF
+//  Normal CNF Scope                          : on (affected-output TFI)
+//  Essential Assignment                      : on
+//  CaDiCaL Options                           : factor=0 luckylate=0
+//  Number of Target Faults                   : 1353
+//  Number of Equivalent Faults               : 0
+//  External Equivalence File                 : (none)
+//  External Equivalence Pairs                : 0
+//  Targets Before External Equivalence       : 1353
+//  Targets After External Equivalence        : 1353
+//  Number of Output Faults                   : 1353
+//  Don't-care Method                         : XID
+//  Fault Workers                             : 15
+//  CPU Accounting                            : parent + all worker processes
+//  Time                                      : 0.484 sec
+//  CPU Time                                  : 7.468 sec
+//  CPU Time (CaDiCaL)                        : 4.678 sec
+//  CPU Time (BDD)                            : 1.074 sec
+//  CPU Time (Don't care)                     : 1.112 sec
+//  CPU Time (Read Fault)                     : 0.002 sec
+//--------------------------------------------------------------------------------

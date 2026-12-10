@@ -1,0 +1,26 @@
+//--------------------------------------------------------------------------------
+//                AnalyzeFaultDetectionProbability Information
+//--------------------------------------------------------------------------------
+//  Target Circuit                            : s820_C
+//  Name of Target Fault File                 : ../input/fault/saf/det_s820_C.txt
+//  Fault Model                               : SAF
+//  Normal CNF Scope                          : on (affected-output TFI)
+//  Essential Assignment                      : on
+//  CaDiCaL Options                           : factor=0 luckylate=0
+//  Number of Target Faults                   : 1640
+//  Number of Equivalent Faults               : 0
+//  External Equivalence File                 : (none)
+//  External Equivalence Pairs                : 0
+//  Targets Before External Equivalence       : 1640
+//  Targets After External Equivalence        : 1640
+//  Number of Output Faults                   : 1640
+//  Don't-care Method                         : XID
+//  Fault Workers                             : 15
+//  CPU Accounting                            : parent + all worker processes
+//  Time                                      : 0.071 sec
+//  CPU Time                                  : 0.751 sec
+//  CPU Time (CaDiCaL)                        : 0.223 sec
+//  CPU Time (BDD)                            : 0.038 sec
+//  CPU Time (Don't care)                     : 0.133 sec
+//  CPU Time (Read Fault)                     : 0.002 sec
+//--------------------------------------------------------------------------------
