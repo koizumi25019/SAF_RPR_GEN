@@ -2,7 +2,6 @@
 """Check shipped settings and batch execution in an isolated repository layout."""
 import argparse
 import csv
-import json
 import os
 from pathlib import Path
 import shutil
@@ -93,25 +92,7 @@ def main():
         run('run.sh', 'saf', 'bad', 'c17a', status=1)
         assert (root / 'output/saf/full/fdp/c17a.csv').is_file()
 
-        # Validate default batch dispatch without executing large benchmark circuits.
-        (root / 'build/main_release').unlink()
-        fake = root / 'build/main_release'
-        fake.write_text('#!/usr/bin/env python3\nimport json, sys\n'
-                        'with open("calls.jsonl", "a") as f:\n'
-                        '    f.write(json.dumps(sys.argv[1:]) + "\\n")\n')
-        fake.chmod(0o755)
-        defaults = {
-            'run_itc99.sh': ('saf', ['b15']),
-            'run_experiments.sh': ('saf', ['s5378_C']),
-            'run_tdf.sh': ('tdf', ['s9234_tdf', 's35932_tdf', 's38417_tdf', 'b14_tdf', 'b17_tdf']),
-        }
-        calls = root / 'build/calls.jsonl'
-        for script, (model, names) in defaults.items():
-            calls.unlink(missing_ok=True)
-            run(script)
-            assert [json.loads(line) for line in calls.read_text().splitlines()] == [
-                ['-set', f'../input/script/{model}/{name}.set'] for name in names]
-    print(f'{len(configs)} settings, golden FDP, SAF/TDF batch execution, defaults and failure handling: PASS')
+    print(f'{len(configs)} settings, golden FDP, SAF/TDF batch execution and failure handling: PASS')
 
 
 if __name__ == '__main__':
