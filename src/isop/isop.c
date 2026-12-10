@@ -9,58 +9,25 @@
 
 #define CUBE_FILE_SUFFIX "_cube.txt"
 #define CSV_SUFFIX       "_isop"
+#define CSV_HEADER       "net_name,f_type,cube_cnt,complete,isop_cnt,cube_lit,isop_lit\n"
 
 /** 1故障の結果。 */
 typedef struct {
-    long cubes, cube_literals;     /**< 保存されていたキューブの本数・リテラル数 */
+    long cubes, cube_literals;      /**< 保存されていたキューブの本数・リテラル数 */
     long isop_cubes, isop_literals; /**< ISOPの積項数・リテラル数 */
 } IsopCount;
 
-static bool IsCubeFile(const char* name)
+static int IsCubeFile(const struct dirent* entry)
 {
-    size_t length = strlen(name), suffix = strlen(CUBE_FILE_SUFFIX);
-    return length > suffix && strcmp(name + length - suffix, CUBE_FILE_SUFFIX) == 0;
+    size_t length = strlen(entry->d_name), suffix = strlen(CUBE_FILE_SUFFIX);
+    return length > suffix && strcmp(entry->d_name + length - suffix, CUBE_FILE_SUFFIX) == 0;
 }
 
-static int CompareNames(const void* left, const void* right)
+/* 1行読み、末尾の改行を取り除く。 */
+static bool ReadLine(FILE* fp, char** line, size_t* capacity)
 {
-    return strcmp(*(char* const*)left, *(char* const*)right);
-}
-
-static void FreeNames(char** names, size_t count)
-{
-    for (size_t i = 0; i < count; i++) free(names[i]);
-    free(names);
-}
-
-/* ディレクトリ内のキューブファイル名を、再現しやすいよう名前順で集める。 */
-static bool ListCubeFiles(const char* directory, char*** names, size_t* count)
-{
-    DIR* dir = opendir(directory);
-    if (!dir) return false;
-    char** list = NULL;
-    size_t size = 0, capacity = 0;
-    bool success = true;
-    for (struct dirent* entry; success && (entry = readdir(dir)); ) {
-        if (!IsCubeFile(entry->d_name)) continue;
-        if (size == capacity) {
-            capacity = capacity ? 2 * capacity : 64;
-            char** grown = realloc(list, capacity * sizeof(*list));
-            if (!grown) { success = false; break; }
-            list = grown;
-        }
-        list[size] = strdup(entry->d_name);
-        if (!list[size]) { success = false; break; }
-        size++;
-    }
-    closedir(dir);
-    if (!success) {
-        FreeNames(list, size);
-        return false;
-    }
-    qsort(list, size, sizeof(*list), CompareNames);
-    *names = list;
-    *count = size;
+    if (getline(line, capacity, fp) <= 0) return false;
+    (*line)[strcspn(*line, "\r\n")] = '\0';
     return true;
 }
 
@@ -73,12 +40,9 @@ static DdNode* CubeBdd(DdManager* manager, const char* cube, int n_inputs, long*
         if (cube[i] == 'X') continue;
         DdNode* variable = Cudd_bddIthVar(manager, i);
         DdNode* next = Cudd_bddAnd(manager, product, cube[i] == '1' ? variable : Cudd_Not(variable));
-        if (!next) {
-            Cudd_RecursiveDeref(manager, product);
-            return NULL;
-        }
-        Cudd_Ref(next);
+        if (next) Cudd_Ref(next);
         Cudd_RecursiveDeref(manager, product);
+        if (!next) return NULL;
         product = next;
         (*literals)++;
     }
@@ -92,8 +56,7 @@ static DdNode* ReadFunction(DdManager* manager, FILE* fp, int n_inputs, IsopCoun
     Cudd_Ref(function);
     char* line = NULL;
     size_t capacity = 0;
-    while (function && getline(&line, &capacity, fp) > 0) {
-        line[strcspn(line, "\r\n")] = '\0';
+    while (function && ReadLine(fp, &line, &capacity)) {
         DdNode* cube = (int)strlen(line) == n_inputs
                            ? CubeBdd(manager, line, n_inputs, &count->cube_literals) : NULL;
         DdNode* merged = cube ? Cudd_bddOr(manager, function, cube) : NULL;
@@ -139,50 +102,42 @@ static bool CountIsop(DdManager* manager, DdNode* function, int n_inputs, IsopCo
     return same_function;
 }
 
-/* キューブファイル1個を読み、結果を1行書く。1行目は「信号名<TAB>故障種別」、2行目は complete|incomplete。 */
+/* 残りの行（キューブ）からISOPを求める。FDP計算とは別の、この故障専用のマネージャを使う。 */
+static bool CountFile(FILE* fp, int n_inputs, IsopCount* count)
+{
+    DdManager* manager = Cudd_Init(n_inputs, 2 * n_inputs, CUDD_UNIQUE_SLOTS, CUDD_CACHE_SLOTS, 0);
+    if (!manager) return false;
+    Cudd_zddVarsFromBddVars(manager, 2); /* BDD変数iに対し、ZDD変数2i=正リテラル、2i+1=負リテラル */
+    Cudd_AutodynEnable(manager, CUDD_REORDER_SIFT); /* 本番のBDD計算と同じく、構築中に並べ替える */
+    DdNode* function = ReadFunction(manager, fp, n_inputs, count);
+    Cudd_AutodynDisable(manager); /* ISOP計算中にBDDの変数順が動かないようにする */
+    bool success = function && CountIsop(manager, function, n_inputs, count);
+    if (function) Cudd_RecursiveDeref(manager, function);
+    Cudd_Quit(manager);
+    return success;
+}
+
+/* キューブファイル1個を読み、結果をCSVへ1行書く。
+ * 1行目は「信号名<TAB>故障種別」、2行目は complete|incomplete、3行目以降がキューブ。 */
 static bool ProcessFile(const char* path, int n_inputs, FILE* csv, IsopCount* total)
 {
     FILE* fp = fopen(path, "r");
     if (!fp) return false;
-    char* header = NULL;
-    size_t capacity = 0;
-    bool success = getline(&header, &capacity, fp) > 0;
-    char* type = success ? strchr(header, '\t') : NULL;
+    char* fault = NULL;
     char* status = NULL;
-    size_t status_capacity = 0;
-    success = type && getline(&status, &status_capacity, fp) > 0;
-    if (success) {
-        *type++ = '\0';
-        type[strcspn(type, "\r\n")] = '\0';
-        status[strcspn(status, "\r\n")] = '\0';
-    }
-
+    size_t fault_capacity = 0, status_capacity = 0;
     IsopCount count = {0};
-    DdManager* manager = success ? Cudd_Init(n_inputs, 2 * n_inputs, CUDD_UNIQUE_SLOTS,
-                                             CUDD_CACHE_SLOTS, 0) : NULL;
-    DdNode* function = NULL;
-    if (manager) {
-        Cudd_zddVarsFromBddVars(manager, 2); /* BDD変数iに対し、ZDD変数2i=正リテラル、2i+1=負リテラル */
-        Cudd_AutodynEnable(manager, CUDD_REORDER_SIFT); /* 本番のBDD計算と同じく、構築中に並べ替える */
-        function = ReadFunction(manager, fp, n_inputs, &count);
-    }
-    if (function) {
-        Cudd_AutodynDisable(manager); /* ISOP計算中にBDDの変数順が動かないようにする */
-        success = CountIsop(manager, function, n_inputs, &count);
-        Cudd_RecursiveDeref(manager, function);
-    } else {
-        success = false;
-    }
+    bool success = ReadLine(fp, &fault, &fault_capacity) && strchr(fault, '\t') &&
+                   ReadLine(fp, &status, &status_capacity) && CountFile(fp, n_inputs, &count);
     if (success) {
-        fprintf(csv, "%s,%s,%ld,%d,%ld,%ld,%ld\n", header, type, count.cubes,
-                strcmp(status, "complete") == 0, count.isop_cubes, count.cube_literals,
-                count.isop_literals);
+        *strchr(fault, '\t') = ','; /* "信号名,故障種別" としてそのまま書く */
+        fprintf(csv, "%s,%ld,%d,%ld,%ld,%ld\n", fault, count.cubes, strcmp(status, "complete") == 0,
+                count.isop_cubes, count.cube_literals, count.isop_literals);
         total->cubes += count.cubes;
         total->isop_cubes += count.isop_cubes;
     }
-    if (manager) Cudd_Quit(manager);
     free(status);
-    free(header);
+    free(fault);
     fclose(fp);
     return success;
 }
@@ -203,30 +158,34 @@ static char* OutputPath(const char* fdp_path)
 
 bool RunIsop(const char* cube_directory, const char* fdp_path, int n_inputs)
 {
-    char** names = NULL;
-    size_t count = 0;
+    /* 再現しやすいよう、ファイル名順に処理する。 */
+    struct dirent** entries = NULL;
+    int count = scandir(cube_directory, &entries, IsCubeFile, alphasort);
+    if (count < 0) {
+        fprintf(stderr, "ISOP ERROR: cannot read the cube directory %s\n", cube_directory);
+        return false;
+    }
     char* output = OutputPath(fdp_path);
     FILE* csv = output ? fopen(output, "w") : NULL;
-    bool success = csv && ListCubeFiles(cube_directory, &names, &count);
-    if (!success) fprintf(stderr, "ISOP ERROR: cannot read %s or write the result CSV\n", cube_directory);
+    bool success = csv && fputs(CSV_HEADER, csv) >= 0;
+    if (!success) fprintf(stderr, "ISOP ERROR: cannot write %s\n", output ? output : "the result CSV");
 
-    if (success) fputs("net_name,f_type,cube_cnt,complete,isop_cnt,cube_lit,isop_lit\n", csv);
     IsopCount total = {0};
-    for (size_t i = 0; success && i < count; i++) {
-        size_t size = strlen(cube_directory) + strlen(names[i]) + 2;
+    for (int i = 0; success && i < count; i++) {
+        size_t size = strlen(cube_directory) + strlen(entries[i]->d_name) + 2;
         char* path = malloc(size);
-        success = path != NULL;
-        if (success) snprintf(path, size, "%s/%s", cube_directory, names[i]);
-        success = success && ProcessFile(path, n_inputs, csv, &total);
-        if (!success) fprintf(stderr, "ISOP ERROR: failed on %s\n", names[i]);
+        if (path) snprintf(path, size, "%s/%s", cube_directory, entries[i]->d_name);
+        success = path && ProcessFile(path, n_inputs, csv, &total);
+        if (!success) fprintf(stderr, "ISOP ERROR: failed on %s\n", entries[i]->d_name);
         free(path);
     }
     if (csv && fclose(csv) != 0) success = false;
     if (success) {
-        printf("ISOP >> %zu faults, cubes %ld -> %ld, written to %s\n", count, total.cubes,
+        printf("ISOP >> %d faults, cubes %ld -> %ld, written to %s\n", count, total.cubes,
                total.isop_cubes, output);
     }
-    FreeNames(names, count);
+    for (int i = 0; i < count; i++) free(entries[i]);
+    free(entries);
     free(output);
     return success;
 }
