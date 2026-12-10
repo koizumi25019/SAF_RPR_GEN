@@ -13,6 +13,7 @@
 
 #include "fdp/worker_pool.h"
 #include "coverage/coverage.h"
+#include "isop/isop.h"
 
 
 /* 故障モデルに応じた回路の前提チェックとTDF展開。
@@ -95,7 +96,10 @@ int main(
 	bool coverage_okay = !opt.coverage.enabled ||
 		RunCoverage(&opt.coverage, opt.file.output.fdp, net_name, n_pi);
 
+	/** -isop 指定時のみ、保存済みキューブ集合のISOPを求める（計測時間には含めない） */
+	bool isop_okay = !opt.isop || RunIsop(opt.file.output.cube, opt.file.output.fdp, n_pi);
+
 	free_netlist();
 
-	return log_okay && coverage_okay ? EXIT_SUCCESS : EXIT_FAILURE;
+	return log_okay && coverage_okay && isop_okay ? EXIT_SUCCESS : EXIT_FAILURE;
 }

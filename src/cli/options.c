@@ -140,6 +140,10 @@ bool OPT(
         fprintf(stderr, "COMMAND ERROR: -cube directory must differ from -fdp and -log files\n");
         return OPT_ERROR;
     }
+    if (opt.isop && !opt.file.output.cube) {
+        fprintf(stderr, "COMMAND ERROR: -isop requires -cube <directory>\n");
+        return OPT_ERROR;
+    }
     if (opt.file.input.equiv && opt.fault_model != FM_SAF) {
         fprintf(stderr, "COMMAND ERROR: -equiv supports SAF only; cannot be used with -tdf\n");
         return OPT_ERROR;
@@ -166,6 +170,7 @@ void OPTinit(
     opt.cube_fdp_max_text = NULL;
     opt.cube_include_incomplete = false;
     InitCoverageConfig(&opt.coverage);
+    opt.isop = false;
 
 	return;
 }
@@ -225,6 +230,8 @@ bool OPTset(
             const char* value = i + 1 < argc ? argv[++i] : NULL;
             if (!SetCoverageOption(&opt.coverage, name, value)) return OPT_ERROR;
         }
+		else if (strcmp(argv[i], "-isop") == 0)
+			opt.isop = true;
 		else if (strcmp(argv[i], "-saf") == 0)
 			opt.fault_model = FM_SAF;
 		else if (strcmp(argv[i], "-tdf") == 0)
@@ -368,6 +375,8 @@ bool OPTread(
                     return OPT_ERROR;
                 }
             }
+			else if (strcmp(token1, "-isop") == 0)
+				opt.isop = true;
 			else if (strcmp(token1, "-saf") == 0)
 				opt.fault_model = FM_SAF;
 			else if (strcmp(token1, "-tdf") == 0)

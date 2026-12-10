@@ -63,6 +63,7 @@ typedef struct Option
     mpf_t cube_fdp_max; /**< 指定時のみ初期化。FDPと同じ精度で比較する */
     bool cube_include_incomplete; /**< 未完了のキューブも保存する（既定false） */
     CoverageConfig coverage; /**< -calc_f* 指定時のみ有効（calc F） */
+    bool isop; /**< -isop: 保存したキューブのISOPを求める（-cube が必要。既定false） */
 }
 OPTION;
 

@@ -26,6 +26,7 @@ src/
   io/                   CSV・ログ・ファイル操作
   common/               メモリ確保などの共通処理
   coverage/             calc F（-calc_f指定時のみ、FDP CSVから故障検出率を計算）
+  isop/                 ISOP（-isop指定時のみ、保存したキューブ集合のISOPを求める）
 external/               CaDiCaL・CUDDのソースとライブラリ
 tests/
   expected/             比較用の正解データ（実行では上書きしない）
@@ -99,6 +100,7 @@ mkdir -p output/saf/full/{fdp,log}
 | `-cube <directory>` | 故障別テストキューブの出力ディレクトリ。省略時は保存しない |
 | `-cube_fdp_max <P>` | キューブ保存対象のFDP上限（0〜1、上限値を含む）。省略時はFDP上限なし |
 | `-cube_include_incomplete on\|off` | `complete=0`も保存対象に含めるか。既定off（`complete=1`のみ） |
+| `-isop` | 指定時のみ、FDP計算の後に保存済みキューブのISOP（素項だけの積和形）の積項数を求め、`-fdp`の`<名前>_isop.csv`へ書く（[ISOP](docs/isop_minimization.md)）。`-cube`が必須 |
 | `-log <file>` | ログの出力先 |
 | `-limit <N>` | 故障ごとのキューブ列挙上限。省略・0以下は無制限 |
 | `-jobs <N>` | 並列数。1〜256、既定1 |

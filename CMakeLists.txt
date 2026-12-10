@@ -39,6 +39,7 @@ set(SOURCES
     src/coverage/coverage_options.c
     src/coverage/coverage_model.c
     src/coverage/coverage.c
+    src/isop/isop.c
 )
 
 set(TOOLS_DIR ${CMAKE_SOURCE_DIR}/external)
@@ -126,6 +127,9 @@ if(BUILD_TESTING)
             --binary $<TARGET_FILE:main_release>)
         add_test(NAME calc_f COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_SOURCE_DIR}/tests/calc_f_check.py
+            --binary $<TARGET_FILE:main_release> --debug $<TARGET_FILE:main_debug>)
+        add_test(NAME isop COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_SOURCE_DIR}/tests/isop_check.py
             --binary $<TARGET_FILE:main_release> --debug $<TARGET_FILE:main_debug>)
         add_test(NAME tdf_model COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_SOURCE_DIR}/tests/tdf_check.py
