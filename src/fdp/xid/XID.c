@@ -21,9 +21,6 @@ static _Bool         s_xid_ready = 0;
 static void xid_ensure_scratch(void) {
     if (s_xid_ready) return;
     init_xid_fpath_table();
-    init_xid_bimp_table();
-    init_xid_fimp_table();
-    init_xid_bimp_limited_table();
     s_var_info = (XID_VAR_INFO*)ALLOC_MEM((size_t)n_net * sizeof(XID_VAR_INFO));
     s_po_id    = (size_t*)ALLOC_CON((size_t)(n_po + n_ppo), sizeof(size_t));
     s_fwd_q    = createQueue((size_t)n_net);

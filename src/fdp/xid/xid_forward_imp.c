@@ -1,268 +1,114 @@
 #include "fdp/xid/XID.h"
 #include "fdp/cnf/normal_scope.h"
 
+/* 前方含意：入力側の値が決まったとき、ゲートの出力値が決まるかを調べて伝搬する。 */
 
-typedef void (*xid_fimp_func_t)(Queue_t* fwd_q, NLIST_t* t_net, XID_VAR_INFO* var_info, int n3v, int f3v);
-
-static void xid_fimp_unsupported(Queue_t* fwd_q, NLIST_t* t_net, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	(void)fwd_q; (void)var_info; (void)n3v; (void)f3v;
-	ERROR_PRINTF("Unsupported gate type in forward implication: (type)%" PRId8 "\n", t_net->type);
-	DEBUG_ASSERT(0);
-}
-
-// -------------------------------------------------------------
-// BUF / INV
-// -------------------------------------------------------------
-static void xid_fimp_buf(Queue_t* fwd_q, NLIST_t* out, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	XID_VAR_INFO* out_info = &var_info[out->n];
-	size_t current_tag = out_info->xid_tag;
-	if (current_tag == XID_FLAG_BOTH) { return; }
-
-	_Bool updated = 0;
-
-	if (n3v != XID_X && !(current_tag & XID_FLAG_NORMAL)) {
-		out_info->normal_3value = n3v;
-		current_tag |= XID_FLAG_NORMAL;
-		updated = 1;
-	}
-	if (f3v != XID_X && !(current_tag & XID_FLAG_FAULT)) {
-		out_info->fault_3value = f3v;
-		current_tag |= XID_FLAG_FAULT;
-		updated = 1;
-	}
-	
-	if (updated) { 
-		out_info->xid_tag = current_tag; // タグ書き戻し
-		enqueue(fwd_q, out);
-	}
-}
-
-static void xid_fimp_inv(Queue_t* fwd_q, NLIST_t* out, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	XID_VAR_INFO* out_info = &var_info[out->n];
-	size_t current_tag = out_info->xid_tag;
-	if (current_tag == XID_FLAG_BOTH) { return; }
-
-	_Bool updated = 0;
-
-	if (n3v != XID_X && !(current_tag & XID_FLAG_NORMAL)) {
-		out_info->normal_3value = n3v ^ 1;
-		current_tag |= XID_FLAG_NORMAL;
-		updated = 1;
-	}
-	if (f3v != XID_X && !(current_tag & XID_FLAG_FAULT)) {
-		out_info->fault_3value = f3v ^ 1;
-		current_tag |= XID_FLAG_FAULT;
-		updated = 1;
-	}
-	
-	if (updated) { 
-		out_info->xid_tag = current_tag; // タグ書き戻し
-		enqueue(fwd_q, out);
-	}
-}
-
-// -------------------------------------------------------------
-// AND / NAND / OR / NOR
-// -------------------------------------------------------------
+/* ------------------------------------------------------------------
+   入力の走査
+   ------------------------------------------------------------------ */
 typedef struct {
-	_Bool		n_unknown_found;
-	_Bool		n_control_found;
-	_Bool		f_unknown_found;
-	_Bool		f_control_found;
-} XidFimpScan;
+	bool   has_unknown_input;  /* 値が未確定の入力が1つ以上ある */
+	size_t matching_count;     /* 値が target_value に確定している入力の数 */
+} InputScan;
 
-static XidFimpScan scan_inputs(const NLIST_t* node, XID_VAR_INFO* var_info, int c_val) {
-	XidFimpScan scan = { .n_unknown_found = 0, .n_control_found = 0, .f_unknown_found = 0, .f_control_found = 0 };
-	NLIST_t** in = node->in;
-
-	for (size_t i = 0; i < node->n_in; ++i) {
-		XID_VAR_INFO* in_info = &var_info[in[i]->n];
-		
-		// 入力の現在の有効なフラグを取得
-		size_t in_tag = in_info->xid_tag;
-		size_t valid_flags = in_tag & XID_FLAG_BOTH;
-
-		// 正常値の判定
-		if (!(valid_flags & XID_FLAG_NORMAL)) { scan.n_unknown_found = 1; }
-		else if (in_info->normal_3value == c_val) { scan.n_control_found = 1; }
-
-		// 故障値の判定
-		if (!(valid_flags & XID_FLAG_FAULT)) { scan.f_unknown_found = 1; }
-		else if (in_info->fault_3value == c_val) { scan.f_control_found = 1; }
+/* gate の全入力について、side（正常値/故障値）の確定状況を調べる。 */
+static InputScan scan_inputs(const NLIST_t* gate, const XID_VAR_INFO* var_info,
+                             XID_TAG_FLAG side, int target_value) {
+	InputScan scan = { .has_unknown_input = false, .matching_count = 0 };
+	for (size_t i = 0; i < gate->n_in; ++i) {
+		int input_value = xid_value_or_x(&var_info[gate->in[i]->n], side);
+		if (input_value == XID_X)              { scan.has_unknown_input = true; }
+		else if (input_value == target_value)  { scan.matching_count++; }
 	}
 	return scan;
 }
 
-static void xid_fimp_universal(Queue_t* fwd_q, NLIST_t* node, XID_VAR_INFO* var_info, int c_val, _Bool is_inv) {
-	XID_VAR_INFO* info = &var_info[node->n];
-	size_t current_tag = info->xid_tag;
-	if (current_tag == XID_FLAG_BOTH) { return; }
+/* ------------------------------------------------------------------
+   出力値の決定
+   ------------------------------------------------------------------ */
 
-	XidFimpScan scan = scan_inputs(node, var_info, c_val);
-	int nc_val = c_val ^ 1;
-	_Bool updated = 0;
-
-	// 正常値の前方含意
-	if (!(current_tag & XID_FLAG_NORMAL)) {
-		if (scan.n_control_found) {
-			info->normal_3value = (is_inv) ? nc_val : c_val;
-			current_tag |= XID_FLAG_NORMAL;
-			updated = 1;
-		}
-		else if (!scan.n_unknown_found) {
-			info->normal_3value = (is_inv) ? c_val : nc_val;
-			current_tag |= XID_FLAG_NORMAL;
-			updated = 1;
-		}
-	}
-	
-	// 故障値の前方含意
-	if (!(current_tag & XID_FLAG_FAULT)) {
-		if (scan.f_control_found) {
-			info->fault_3value = (is_inv) ? nc_val : c_val;
-			current_tag |= XID_FLAG_FAULT;
-			updated = 1;
-		}
-		else if (!scan.f_unknown_found) {
-			info->fault_3value = (is_inv) ? c_val : nc_val;
-			current_tag |= XID_FLAG_FAULT;
-			updated = 1;
-		}
-	}
-	
-	if (updated) { 
-		info->xid_tag = current_tag;
-		enqueue(fwd_q, node);
-	}
+/* AND/NAND/OR/NOR の出力値。決まらなければ XID_X。
+   制御値の入力が1つでもあれば出力は決まる。そうでなければ全入力が確定している場合だけ決まる。 */
+static int controlling_gate_output(const NLIST_t* gate, const XID_VAR_INFO* var_info, XID_TAG_FLAG side,
+                                   int controlling_value, bool output_inverted) {
+	InputScan scan = scan_inputs(gate, var_info, side, controlling_value);
+	int output;
+	if (scan.matching_count > 0)         { output = controlling_value; }
+	else if (!scan.has_unknown_input)    { output = controlling_value ^ 1; }
+	else                                 { return XID_X; }
+	return output_inverted ? output ^ 1 : output;
 }
 
-static void xid_fimp_and(Queue_t* fwd_q, NLIST_t* node, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	(void)n3v; (void)f3v; xid_fimp_universal(fwd_q, node, var_info, XID_ZERO, 0);
-}
-static void xid_fimp_nand(Queue_t* fwd_q, NLIST_t* node, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	(void)n3v; (void)f3v; xid_fimp_universal(fwd_q, node, var_info, XID_ZERO, 1);
-}
-static void xid_fimp_or(Queue_t* fwd_q, NLIST_t* node, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	(void)n3v; (void)f3v; xid_fimp_universal(fwd_q, node, var_info, XID_ONE, 0);
-}
-static void xid_fimp_nor(Queue_t* fwd_q, NLIST_t* node, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	(void)n3v; (void)f3v; xid_fimp_universal(fwd_q, node, var_info, XID_ONE, 1);
+/* EXOR/EXNOR の出力値。全入力が確定しているときだけ決まる（1の個数の偶奇）。 */
+static int parity_gate_output(const NLIST_t* gate, const XID_VAR_INFO* var_info, XID_TAG_FLAG side,
+                              bool output_inverted) {
+	InputScan scan = scan_inputs(gate, var_info, side, XID_ONE);
+	if (scan.has_unknown_input) { return XID_X; }
+	int output = (scan.matching_count & 1) ? XID_ONE : XID_ZERO;
+	return output_inverted ? output ^ 1 : output;
 }
 
-// -------------------------------------------------------------
-// EXOR / EXNOR
-// -------------------------------------------------------------
-typedef struct {
-	_Bool		n_unknown_found;
-	size_t		n_one_count;
-	_Bool		f_unknown_found;
-	size_t		f_one_count;
-} XidFimpScanXor;
+/* ------------------------------------------------------------------
+   1つのゲートへの含意
+   ------------------------------------------------------------------ */
 
-static XidFimpScanXor scan_inputs_exor(const NLIST_t* node, XID_VAR_INFO* var_info) {
-	XidFimpScanXor scan = { .n_unknown_found = 0, .n_one_count = 0, .f_unknown_found = 0, .f_one_count = 0 };
-	NLIST_t** in = node->in;
-
-	for (size_t i = 0; i < node->n_in; ++i) {
-		XID_VAR_INFO* in_info = &var_info[in[i]->n];
-		size_t in_tag = in_info->xid_tag;
-		size_t valid_flags = in_tag & XID_FLAG_BOTH;
-
-		// 正常値
-		if (!(valid_flags & XID_FLAG_NORMAL)) { scan.n_unknown_found = 1; }
-		else if (in_info->normal_3value == XID_ONE) { scan.n_one_count++; }
-		
-		// 故障値
-		if (!(valid_flags & XID_FLAG_FAULT)) { scan.f_unknown_found = 1; }
-		else if (in_info->fault_3value == XID_ONE) { scan.f_one_count++; }
-	}
-	return scan;
+/* AND/NAND/OR/NOR ゲートの出力値を求めて書き込む。 */
+static void imply_controlling_gate(Queue_t* forward_queue, NLIST_t* gate, XID_VAR_INFO* var_info,
+                                   int controlling_value, bool output_inverted) {
+	int normal_value = controlling_gate_output(gate, var_info, XID_FLAG_NORMAL, controlling_value, output_inverted);
+	int faulty_value = controlling_gate_output(gate, var_info, XID_FLAG_FAULT,  controlling_value, output_inverted);
+	xid_assign_and_enqueue(forward_queue, gate, var_info, normal_value, faulty_value);
 }
 
-static void xid_fimp_univ_exor(Queue_t* fwd_q, NLIST_t* node, XID_VAR_INFO* var_info, _Bool is_inv) {
-	XID_VAR_INFO* info = &var_info[node->n];
-	size_t current_tag = info->xid_tag;
-	if (current_tag == XID_FLAG_BOTH) { return; }
+static void imply_parity_gate(Queue_t* forward_queue, NLIST_t* gate, XID_VAR_INFO* var_info,
+                              bool output_inverted) {
+	int normal_value = parity_gate_output(gate, var_info, XID_FLAG_NORMAL, output_inverted);
+	int faulty_value = parity_gate_output(gate, var_info, XID_FLAG_FAULT,  output_inverted);
+	xid_assign_and_enqueue(forward_queue, gate, var_info, normal_value, faulty_value);
+}
 
-	XidFimpScanXor scan = scan_inputs_exor(node, var_info);
-	_Bool updated = 0;
-
-	// 正常値の前方含意（未知入力がない場合のみ確定）
-	if (!(current_tag & XID_FLAG_NORMAL) && !scan.n_unknown_found) {
-		int out_val = (scan.n_one_count & 1ULL) ? XID_ONE : XID_ZERO;
-		info->normal_3value = (is_inv) ? (out_val ^ 1) : out_val;
-		current_tag |= XID_FLAG_NORMAL;
-		updated = 1;
-	}
-	
-	// 故障値の前方含意
-	if (!(current_tag & XID_FLAG_FAULT) && !scan.f_unknown_found) {
-		int out_val = (scan.f_one_count & 1ULL) ? XID_ONE : XID_ZERO;
-		info->fault_3value = (is_inv) ? (out_val ^ 1) : out_val;
-		current_tag |= XID_FLAG_FAULT;
-		updated = 1;
-	}
-	
-	if (updated) { 
-		info->xid_tag = current_tag;
-		enqueue(fwd_q, node);
+/* source_net の値（source_normal_value / source_faulty_value）を受けて、
+   その出力先 gate の値を更新する。BUF/FOUT/INV は入力が1本なので source の値をそのまま使う。 */
+static void imply_gate(Queue_t* forward_queue, NLIST_t* gate, XID_VAR_INFO* var_info,
+                       int source_normal_value, int source_faulty_value) {
+	switch (gate->type) {
+	case BUF:
+	case FOUT:
+		xid_assign_and_enqueue(forward_queue, gate, var_info, source_normal_value, source_faulty_value);
+		break;
+	case INV:
+		xid_assign_and_enqueue(forward_queue, gate, var_info,
+		                       xid_invert_value(source_normal_value), xid_invert_value(source_faulty_value));
+		break;
+	case AND:   imply_controlling_gate(forward_queue, gate, var_info, XID_ZERO, false); break;
+	case NAND:  imply_controlling_gate(forward_queue, gate, var_info, XID_ZERO, true);  break;
+	case OR:    imply_controlling_gate(forward_queue, gate, var_info, XID_ONE,  false); break;
+	case NOR:   imply_controlling_gate(forward_queue, gate, var_info, XID_ONE,  true);  break;
+	case EXOR:  imply_parity_gate(forward_queue, gate, var_info, false); break;
+	case EXNOR: imply_parity_gate(forward_queue, gate, var_info, true);  break;
+	default:
+		ERROR_PRINTF("Unsupported gate type in forward implication: (type)%" PRId8 "\n", gate->type);
+		DEBUG_ASSERT(0);
 	}
 }
 
-static void xid_fimp_exor(Queue_t* fwd_q, NLIST_t* node, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	(void)n3v; (void)f3v; xid_fimp_univ_exor(fwd_q, node, var_info, 0);
-}
-static void xid_fimp_exnor(Queue_t* fwd_q, NLIST_t* node, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	(void)n3v; (void)f3v; xid_fimp_univ_exor(fwd_q, node, var_info, 1);
-}
+/* source_net -> 出力先 方向
+   source_net の正常値・故障値が {0,1} に決まっているとき、出力先ゲートの値を更新する。
+   含意は正常CNFの範囲（故障の影響が届く観測点のTFIとTDF励起のTFI）内のネットにだけ広げる。範囲は入力側に閉じているので、
+   範囲内のネットの正当化（後方含意・限定正当化）は範囲外のネットを参照しない。また範囲外の外部入力は
+   キューブで必ずXになる。したがって範囲外へ広げた含意の値はキューブに影響せず、時間だけを使う。 */
+void xid_forward_imp(Queue_t* forward_queue, NLIST_t* source_net, XID_VAR_INFO* var_info) {
+	int source_normal_value = xid_value_or_x(&var_info[source_net->n], XID_FLAG_NORMAL);
+	int source_faulty_value = xid_value_or_x(&var_info[source_net->n], XID_FLAG_FAULT);
 
-// -------------------------------------------------------------
-// テーブルとエントリ
-// -------------------------------------------------------------
-static xid_fimp_func_t xid_fimp[MAX_GATE_TYPE] = { 0 };
+	/* 両方とも未確定の場合は伝搬するものがない */
+	if (source_normal_value == XID_X && source_faulty_value == XID_X) { return; }
 
-void init_xid_fimp_table(void) {
-	static _Bool initialized = 0;
-	if (initialized) return;
-	initialized = 1;
+	for (size_t i = 0; i < source_net->n_out; ++i) {
+		NLIST_t* gate = source_net->out[i];
+		if (!NormalScopeRequiredNet(gate->n)) { continue; }
+		if (var_info[gate->n].xid_tag == XID_FLAG_BOTH) { continue; }  /* 既に両方確定済み */
 
-	for (size_t i = 0; i < MAX_GATE_TYPE; ++i) xid_fimp[i] = xid_fimp_unsupported;
-	xid_fimp[BUF] = xid_fimp_buf;
-	xid_fimp[FOUT] = xid_fimp_buf;
-	xid_fimp[INV] = xid_fimp_inv;
-	xid_fimp[AND] = xid_fimp_and;
-	xid_fimp[NAND] = xid_fimp_nand;
-	xid_fimp[OR] = xid_fimp_or;
-	xid_fimp[NOR] = xid_fimp_nor;
-	xid_fimp[EXOR] = xid_fimp_exor;
-	xid_fimp[EXNOR] = xid_fimp_exnor;
-}
-
-// t_net -> out 方向
-// t_netのn3v/f3vが{0,1}に決まっているとき、out方向のn3v/f3vを更新する
-// 含意は正常CNFの範囲（故障の影響が届く観測点のTFIとTDF励起のTFI）内のネットにだけ広げる。範囲は入力側に閉じているので、
-// 範囲内のネットの正当化（後方含意・限定正当化）は範囲外のネットを参照しない。また範囲外の外部入力は
-// キューブで必ずXになる。したがって範囲外へ広げた含意の値はキューブに影響せず、時間だけを使う。
-void xid_forward_imp(Queue_t* fwd_q, NLIST_t* t_net, XID_VAR_INFO* var_info) {
-
-	// t_netの現在の有効なフラグから値を抽出
-	size_t t_tag = var_info[t_net->n].xid_tag;
-	size_t valid_flags = t_tag & XID_FLAG_BOTH;
-
-	// フラグが立っていない場合は XID_X として扱う
-	int n3v = (valid_flags & XID_FLAG_NORMAL) ? var_info[t_net->n].normal_3value : XID_X;
-	int f3v = (valid_flags & XID_FLAG_FAULT) ? var_info[t_net->n].fault_3value : XID_X;
-
-	// 両方とも未確定の場合は伝搬するものがない
-	if (n3v == XID_X && f3v == XID_X) return;
-
-	for (size_t i = 0; i < t_net->n_out; ++i) {
-		NLIST_t* out_i = t_net->out[i];
-		if (!NormalScopeRequiredNet(out_i->n)) { continue; }
-
-		size_t out_tag = var_info[out_i->n].xid_tag;
-		if (out_tag == XID_FLAG_BOTH) { continue; }
-
-		(*xid_fimp[out_i->type])(fwd_q, out_i, var_info, n3v, f3v);
+		imply_gate(forward_queue, gate, var_info, source_normal_value, source_faulty_value);
 	}
 }
