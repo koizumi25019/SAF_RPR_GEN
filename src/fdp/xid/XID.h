@@ -101,4 +101,3 @@ extern void xid_forward_imp(Queue_t* forward_queue, NLIST_t* source_net, XID_VAR
 extern void xid_backward_imp_limited(Queue_t* backward_queue, NLIST_t* gate,
                                      XID_VAR_INFO* var_info, size_t fault_site_id);
 
-extern void init_xid_fpath_table(void);
