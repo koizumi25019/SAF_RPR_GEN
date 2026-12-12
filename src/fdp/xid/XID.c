@@ -2,7 +2,7 @@
 #include "fdp/xid/XID.h"
 
 /* 前方宣言 */
-static void mark_on_fault_path(NLIST_t* net, XID_VAR_INFO* var_info);
+static void ED_push_Xpath(NLIST_t* net, XID_VAR_INFO* var_info);
 
 /* -----------------------------------------------------------------------
  * 呼び出しごとの malloc/free を避けるため、一度だけ確保して
@@ -11,22 +11,22 @@ static void mark_on_fault_path(NLIST_t* net, XID_VAR_INFO* var_info);
  * レベルスタック・キューも空になるまで使い切るため、
  * 再確保せずにバッファを使い回して安全。
  * ----------------------------------------------------------------------- */
-static XID_VAR_INFO* scratch_var_info        = NULL;
-static size_t*       scratch_detect_po_ids   = NULL;
-static Queue_t*      scratch_forward_queue   = NULL;  /* 前方含意の待ち行列 */
-static Queue_t*      scratch_backward_queue  = NULL;  /* 後方含意の待ち行列 */
-static Queue_t*      scratch_justify_queue   = NULL;  /* 未正当化ゲート(J-frontier) */
-static bool          scratch_ready           = false;
+static XID_VAR_INFO* s_var_info  = NULL;
+static size_t*       s_po_id     = NULL;
+static Queue_t*      s_fwd_q     = NULL;  /* 前方含意の待ち行列 */
+static Queue_t*      s_bwd_q     = NULL;  /* 後方含意の待ち行列 */
+static Queue_t*      s_jus_q     = NULL;  /* 未正当化ゲート(J-frontier) */
+static bool          s_xid_ready = false;
 
 static void ensure_scratch_buffers(void) {
-    if (scratch_ready) return;
-    scratch_var_info       = (XID_VAR_INFO*)ALLOC_MEM((size_t)n_net * sizeof(XID_VAR_INFO));
-    scratch_detect_po_ids  = (size_t*)ALLOC_CON((size_t)(n_po + n_ppo), sizeof(size_t));
-    scratch_forward_queue  = createQueue((size_t)n_net);
-    scratch_backward_queue = createQueue((size_t)n_net);
-    scratch_justify_queue  = createQueue((size_t)n_net);
+    if (s_xid_ready) return;
+    s_var_info = (XID_VAR_INFO*)ALLOC_MEM((size_t)n_net * sizeof(XID_VAR_INFO));
+    s_po_id    = (size_t*)ALLOC_CON((size_t)(n_po + n_ppo), sizeof(size_t));
+    s_fwd_q    = createQueue((size_t)n_net);
+    s_bwd_q    = createQueue((size_t)n_net);
+    s_jus_q    = createQueue((size_t)n_net);
     xid_lev_init();   /* レベルは ComputeLevels 後に固定されるため一度だけ初期化する */
-    scratch_ready = true;
+    s_xid_ready = true;
 }
 
 /* -----------------------------------------------------------------------
@@ -71,7 +71,7 @@ static void select_path_through_controlling_gate(Queue_t* backward_queue, const 
     for (size_t i = 0; i < gate->n_in; ++i) {
         NLIST_t* input = gate->in[i];
         if (i == selected_index) {
-            mark_on_fault_path(input, var_info);
+            ED_push_Xpath(input, var_info);
             continue;
         }
 
@@ -100,7 +100,7 @@ static void select_path_through_parity_gate(Queue_t* backward_queue, const NLIST
             xid_assign_and_enqueue(backward_queue, input, var_info,
                                    input_info->normal_2value, input_info->fault_2value);
         } else {
-            mark_on_fault_path(input, var_info);
+            ED_push_Xpath(input, var_info);
         }
     }
 }
@@ -113,7 +113,7 @@ static void extend_fault_path(Queue_t* backward_queue, const NLIST_t* gate, XID_
     case BUF:
     case FOUT:
     case INV:
-        mark_on_fault_path(gate->in[0], var_info);
+        ED_push_Xpath(gate->in[0], var_info);
         break;
     case AND:   select_path_through_controlling_gate(backward_queue, gate, var_info, XID_ZERO, false); break;
     case NAND:  select_path_through_controlling_gate(backward_queue, gate, var_info, XID_ZERO, true);  break;
@@ -130,10 +130,10 @@ static void extend_fault_path(Queue_t* backward_queue, const NLIST_t* gate, XID_
 }
 
 /* -----------------------------------------------------------------------
- * mark_on_fault_path: ネットを故障伝搬パス上にあるとしてマークする
+ * ED_push_Xpath: ネットを故障伝搬パス上にあるとしてマークする
  * 正常値・故障値をモデルの2値で確定し、レベルスタックに積む。
  * ----------------------------------------------------------------------- */
-static void mark_on_fault_path(NLIST_t* net, XID_VAR_INFO* var_info) {
+static void ED_push_Xpath(NLIST_t* net, XID_VAR_INFO* var_info) {
     XID_VAR_INFO* info = &var_info[net->n];
     if (info->xid_tag == XID_FLAG_BOTH) { return; }
 
@@ -142,24 +142,24 @@ static void mark_on_fault_path(NLIST_t* net, XID_VAR_INFO* var_info) {
 }
 
 /* -----------------------------------------------------------------------
- * fill_dont_cares: 検出POから故障サイトへ向かう3値X埋め
+ * Xfilling: 検出POから故障サイトへ向かう3値X埋め
  * 含意（前方・後方）と限定正当化を、優先順位をつけて繰り返し、
  * 検出に必要な信号だけを 0/1 に確定する（確定しなかった外部入力がドントケア）。
  * ----------------------------------------------------------------------- */
-static void fill_dont_cares(size_t fault_site_id, XID_VAR_INFO* var_info,
+static void Xfilling(size_t fault_site_id, XID_VAR_INFO* var_info,
                             size_t detect_po_id, size_t excitation_net_id) {
     NLIST_t* current_net = &nl[detect_po_id];
-    mark_on_fault_path(current_net, var_info);
+    ED_push_Xpath(current_net, var_info);
 
     /* 故障サイトを「故障源」として固定: その故障3値(=注入したstuck効果)を
        その駆動ゲートからの前方含意で上書きさせない。これを怠ると分岐故障で
        故障サイトの fault_3value がステム値に潰れ、D効果が消えて活性化条件が
        後方含意されず、必要PIがXとして出力される(過大評価)。 */
-    mark_on_fault_path(&nl[fault_site_id], var_info);
+    ED_push_Xpath(&nl[fault_site_id], var_info);
 
-    Queue_t* forward_queue  = scratch_forward_queue;
-    Queue_t* backward_queue = scratch_backward_queue;
-    Queue_t* justify_queue  = scratch_justify_queue;
+    Queue_t* forward_queue  = s_fwd_q;
+    Queue_t* backward_queue = s_bwd_q;
+    Queue_t* justify_queue  = s_jus_q;
     resetQueue(forward_queue);
     resetQueue(backward_queue);
     resetQueue(justify_queue);
@@ -241,8 +241,8 @@ char* InlineXID(CCaDiCaL* solver, NLIST* fault_net, NLIST* exc_net) {
 
     size_t fault_site_id = (size_t)(fault_net - nl);
 
-    XID_VAR_INFO* var_info = scratch_var_info;
-    DETECT_PO detect_po = { 0, scratch_detect_po_ids };
+    XID_VAR_INFO* var_info = s_var_info;
+    DETECT_PO detect_po = { 0, s_po_id };
 
     /* 呼び出しごとの状態をリセット：全信号をXに初期化した後、
        1パスでSATモデルから正常回路の値を上書きする */
@@ -257,7 +257,7 @@ char* InlineXID(CCaDiCaL* solver, NLIST* fault_net, NLIST* exc_net) {
     if (detect_po.n_det_po == 0) return NULL;
 
     /* X-filling toward one detecting PO（fsim が最初に見つけた観測点） */
-    fill_dont_cares(fault_site_id, var_info, detect_po.po_id[0],
+    Xfilling(fault_site_id, var_info, detect_po.po_id[0],
                     exc_net ? (size_t)exc_net->n : VSIZE_INVALID);
 
     /* 結果文字列を構築する: PIごとに '0'/'1'/'X'（'\0'終端、末尾改行なし） */
