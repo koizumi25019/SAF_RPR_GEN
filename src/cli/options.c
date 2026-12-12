@@ -44,16 +44,23 @@ static bool SetPatternLimit(const char* value)
     return true;
 }
 
-static bool SetCubeIncludeIncomplete(const char* value)
+/* "on"/"1" なら true、"off"/"0" なら false を result に入れる。それ以外は false を返す。 */
+static bool ParseOnOff(const char* value, bool* result)
 {
     if (value && (strcmp(value, "on") == 0 || strcmp(value, "1") == 0)) {
-        opt.cube_include_incomplete = true;
+        *result = true;
         return true;
     }
     if (value && (strcmp(value, "off") == 0 || strcmp(value, "0") == 0)) {
-        opt.cube_include_incomplete = false;
+        *result = false;
         return true;
     }
+    return false;
+}
+
+static bool SetCubeIncludeIncomplete(const char* value)
+{
+    if (ParseOnOff(value, &opt.cube_include_incomplete)) return true;
     fprintf(stderr, "COMMAND ERROR: -cube_include_incomplete requires on|off\n");
     return false;
 }
@@ -117,16 +124,61 @@ static bool SetRuntimeOption(const char* name, const char* value)
         fprintf(stderr, "COMMAND ERROR: -abort_time requires 0 (unlimited) or seconds >= 1\n");
         return false;
     }
-    if (value && (strcmp(value, "on") == 0 || strcmp(value, "1") == 0)) {
-        opt.progress = YES;
-        return true;
-    }
-    if (value && (strcmp(value, "off") == 0 || strcmp(value, "0") == 0)) {
-        opt.progress = NO;
+    bool progress_enabled;
+    if (ParseOnOff(value, &progress_enabled)) {
+        opt.progress = progress_enabled ? YES : NO;
         return true;
     }
     fprintf(stderr, "COMMAND ERROR: %s requires on|off\n", name);
     return false;
+}
+
+/* 値を1つ取るオプションか。フラグ（-isop, -saf, -tdf）だけが値を取らない。 */
+static bool OptionTakesValue(const char* name)
+{
+    return IsPathOption(name) || strcmp(name, "-limit") == 0 ||
+           strcmp(name, "-cube_include_incomplete") == 0 || strcmp(name, "-cube_fdp_max") == 0 ||
+           IsRuntimeOption(name) || IsCoverageOption(name);
+}
+
+/* 文字列の設定欄を value の複製で置き換える。 */
+static void ReplaceString(char** slot, const char* value)
+{
+    free(*slot);
+    *slot = strdup(value);
+}
+
+/* オプション1個を適用する。コマンドライン(argv)と設定ファイル(.set)の両方で共通。
+ * value は OptionTakesValue(name) のオプションだけ有効（値がなければ NULL）。
+ * from_set_file: .set の中の指定。-set（入れ子）はコマンドラインだけで使える。 */
+static bool ApplyOption(const char* name, const char* value, bool from_set_file)
+{
+    if ((IsPathOption(name) || strcmp(name, "-limit") == 0) && !CheckOptionValue(name, value)) {
+        return OPT_ERROR;
+    }
+
+    if (strcmp(name, "-cube_include_incomplete") == 0) return SetCubeIncludeIncomplete(value);
+    if (strcmp(name, "-cube_fdp_max") == 0)            return SetCubeFDPMax(value);
+    if (IsRuntimeOption(name))                         return SetRuntimeOption(name, value);
+    if (IsCoverageOption(name))                        return SetCoverageOption(&opt.coverage, name, value);
+    if (strcmp(name, "-limit") == 0)                   return SetPatternLimit(value);
+
+    if (strcmp(name, "-isop") == 0)  { opt.isop = true; return OPT_OKAY; }
+    if (strcmp(name, "-saf") == 0)   { opt.fault_model = FM_SAF; return OPT_OKAY; }
+    if (strcmp(name, "-tdf") == 0)   { opt.fault_model = FM_TDF; return OPT_OKAY; }
+
+    if (strcmp(name, "-net") == 0)   { ReplaceString(&opt.file.input.net, value);    return OPT_OKAY; }
+    if (strcmp(name, "-fault") == 0) { ReplaceString(&opt.file.input.fault, value);  return OPT_OKAY; }
+    if (strcmp(name, "-equiv") == 0) { ReplaceString(&opt.file.input.equiv, value);  return OPT_OKAY; }
+    if (strcmp(name, "-log") == 0)   { ReplaceString(&opt.file.output.log, value);   return OPT_OKAY; }
+    if (strcmp(name, "-fdp") == 0)   { ReplaceString(&opt.file.output.fdp, value);   return OPT_OKAY; }
+    if (strcmp(name, "-cube") == 0)  { ReplaceString(&opt.file.output.cube, value);  return OPT_OKAY; }
+
+    if (strcmp(name, "-set") == 0 && !from_set_file) return OPTread((char*)value);
+
+    printf("\n	COMMAND ERROR: option setup is failed. ");
+    printf("%c%s%c is not expected.\n\n", '"', name, '"');
+    return OPT_ERROR;
 }
 
 //*************************************************************************************************************
@@ -211,9 +263,9 @@ void OPTinitFile(
 }
 
 //*************************************************************************************************************
-//	@name		F@OPTset
-//	@function	F	オプションを設定する
-//	@return		F	(bool) 正常, 異常
+//	@name		OPTset
+//	@function	コマンドライン引数からオプションを設定する
+//	@return		(bool) 正常, 異常
 //*************************************************************************************************************
 bool OPTset(
 	int				      argc,				  /**< コマンド引数の数 */
@@ -222,237 +274,46 @@ bool OPTset(
 {
 	for (int i = 1; i < argc; i++)
 	{
-        if (IsPathOption(argv[i]) || strcmp(argv[i], "-limit") == 0) {
-            const char* value = i + 1 < argc ? argv[i + 1] : NULL;
-            if (!CheckOptionValue(argv[i], value)) return OPT_ERROR;
+        const char* name = argv[i];
+        const char* value = NULL;
+        if (OptionTakesValue(name) && i + 1 < argc) {
+            value = argv[++i];
         }
-        if (strcmp(argv[i], "-cube_include_incomplete") == 0) {
-            const char* value = i + 1 < argc ? argv[++i] : NULL;
-            if (!SetCubeIncludeIncomplete(value)) return OPT_ERROR;
-        }
-        else if (strcmp(argv[i], "-cube_fdp_max") == 0) {
-            const char* value = i + 1 < argc ? argv[++i] : NULL;
-            if (!SetCubeFDPMax(value)) return OPT_ERROR;
-        }
-        else if (IsRuntimeOption(argv[i])) {
-            const char* name = argv[i];
-            const char* value = i + 1 < argc ? argv[++i] : NULL;
-            if (!SetRuntimeOption(name, value)) return OPT_ERROR;
-        }
-        /** calc F（src/coverage/） */
-        else if (IsCoverageOption(argv[i])) {
-            const char* name = argv[i];
-            const char* value = i + 1 < argc ? argv[++i] : NULL;
-            if (!SetCoverageOption(&opt.coverage, name, value)) return OPT_ERROR;
-        }
-		else if (strcmp(argv[i], "-isop") == 0)
-			opt.isop = true;
-		else if (strcmp(argv[i], "-saf") == 0)
-			opt.fault_model = FM_SAF;
-		else if (strcmp(argv[i], "-tdf") == 0)
-			opt.fault_model = FM_TDF;
-		/** ネットリスト */
-		else if (strcmp(argv[i], "-net") == 0)
-			opt.file.input.net = strdup(argv[++i]);
-
-		/** 故障リスト */
-		else if (strcmp(argv[i], "-fault") == 0)
-			opt.file.input.fault = strdup(argv[++i]);
-
-        else if (strcmp(argv[i], "-equiv") == 0) {
-            free(opt.file.input.equiv);
-            opt.file.input.equiv = strdup(argv[++i]);
-        }
-
-		/** ログ */
-		else if (strcmp(argv[i], "-log") == 0)
-			opt.file.output.log = strdup(argv[++i]);
-
-		/** fdp結果  */
-		else if (strcmp(argv[i], "-fdp") == 0)
-			opt.file.output.fdp = strdup(argv[++i]);
-
-        else if (strcmp(argv[i], "-cube") == 0) {
-            opt.file.output.cube = strdup(argv[++i]);
-        }
-
-		/** limit（テスト生成上限） */
-		else if (strcmp(argv[i], "-limit") == 0)
-        {
-            if (!SetPatternLimit(argv[++i])) return OPT_ERROR;
-        }
-
-		/** set ファイルを読み込む */
-		else if (strcmp(argv[i], "-set") == 0)
-        {
-            if (i + 1 >= argc || !OPTread(argv[++i])) return OPT_ERROR;
-        }
-
-		else
-		{
-			printf("\n	COMMAND ERROR: option setup is failed. ");
-			printf("%c%s%c is not expected.\n\n", '"', argv[i], '"');
-
-			return OPT_ERROR;
-		}
+        if (!ApplyOption(name, value, false)) return OPT_ERROR;
 	}
 
 	return OPT_OKAY;
 }
 
-
-//*************************************************************************************************************
-//	@name		OPTreadValue
-//	@function	ディレクティブ行から値（先頭の空白を飛ばした最初のトークン）を取り出して複製する
-//	@return		(char*) strdup した値。値が無ければ NULL
-//	@note		first_delim は最初の取り出しの区切り。"-net" は空白区切り
-//	            (" \n\0")、それ以外は行末まで ("\n\0") を渡す。
-//*************************************************************************************************************
-static char* OPTreadValue(
-	char** context,			  /**< strtok_r の saveptr */
-	const char* first_delim	  /**< 最初の取り出しに使う区切り文字 */
-)
-{
-	char* token = strtok_r(NULL, first_delim, context);
-	if (token == NULL) return (char*)NULL;
-
-	for (int i = 0; token[i] != '\0'; i++)
-	{
-		if (token[i] != ' ' && token[i] != '\t')
-			return strdup(strtok_r(&token[i], " \t\r\n", context));
-	}
-	return (char*)NULL;
-}
-
 //*************************************************************************************************************
 //	@name		OPTread
-//	@function	設定ファイルを読み込む
+//	@function	設定ファイル(.set)を読み込む。'-' で始まる行だけがオプション。
+//	            値は、オプション名の後の最初の空白区切りトークン。
 //	@return		(bool) 正常, 異常
 //*************************************************************************************************************
 bool OPTread(
 	char* filename			  /**< ファイル名 */
 )
 {
-	FILE* fileptr = (FILE*)NULL;
-	char* buffer = (char*)NULL;
-	char* context = (char*)NULL;
-	char* token1 = (char*)NULL;
-	char* token2 = (char*)NULL;
+	FILE* file = (FILE*)NULL;
+	char* line = allocMemory(MAXSIZE_BUFFER, sizeof(char));
+	bool succeeded = OPT_OKAY;
 
-	/** 「設定ファイル」を読み込みモードで開く */
-	fileOpen(&fileptr, filename, "r");
+	fileOpen(&file, filename, "r");
 
-	buffer = allocMemory(MAXSIZE_BUFFER, sizeof(char));
-
-	/** オプションを読み込む */
-	while (COMP_EOF(fgets(buffer, MAXSIZE_BUFFER, fileptr)))
+	while (succeeded && COMP_EOF(fgets(line, MAXSIZE_BUFFER, file)))
 	{
-		if (buffer[0] == '-')
-		{
-			token1 = strtok_r(buffer, " \t\r\n", &context);
+		if (line[0] != '-') continue;
 
-            if ((IsPathOption(token1) || strcmp(token1, "-limit") == 0) &&
-                !CheckOptionValue(token1, context)) {
-                free(buffer);
-                fclose(fileptr);
-                return OPT_ERROR;
-            }
-            if (strcmp(token1, "-cube_include_incomplete") == 0) {
-                token2 = strtok_r(NULL, " \t\r\n", &context);
-                if (!SetCubeIncludeIncomplete(token2)) {
-                    free(buffer);
-                    fclose(fileptr);
-                    return OPT_ERROR;
-                }
-            }
-            else if (strcmp(token1, "-cube_fdp_max") == 0) {
-                token2 = strtok_r(NULL, " \t\r\n", &context);
-                if (!SetCubeFDPMax(token2)) {
-                    free(buffer);
-                    fclose(fileptr);
-                    return OPT_ERROR;
-                }
-            }
-            else if (IsRuntimeOption(token1)) {
-                token2 = strtok_r(NULL, " \t\r\n", &context);
-                if (!SetRuntimeOption(token1, token2)) {
-                    free(buffer);
-                    fclose(fileptr);
-                    return OPT_ERROR;
-                }
-            }
-            /** calc F（src/coverage/） */
-            else if (IsCoverageOption(token1)) {
-                token2 = strtok_r(NULL, " \t\r\n", &context);
-                if (!SetCoverageOption(&opt.coverage, token1, token2)) {
-                    free(buffer);
-                    fclose(fileptr);
-                    return OPT_ERROR;
-                }
-            }
-			else if (strcmp(token1, "-isop") == 0)
-				opt.isop = true;
-			else if (strcmp(token1, "-saf") == 0)
-				opt.fault_model = FM_SAF;
-			else if (strcmp(token1, "-tdf") == 0)
-				opt.fault_model = FM_TDF;
-			/** ネットリスト */
-			else if (strcmp(token1, "-net") == 0)
-				opt.file.input.net = OPTreadValue(&context, " \n\0");
-
-			/** 故障リスト */
-			else if (strcmp(token1, "-fault") == 0)
-				opt.file.input.fault = OPTreadValue(&context, "\n\0");
-
-            else if (strcmp(token1, "-equiv") == 0) {
-                free(opt.file.input.equiv);
-                opt.file.input.equiv = OPTreadValue(&context, "\n\0");
-            }
-
-			/** ログ */
-			else if (strcmp(token1, "-log") == 0)
-				opt.file.output.log = OPTreadValue(&context, "\n\0");
-
-			/** fdp結果 */
-			else if (strcmp(token1, "-fdp") == 0)
-				opt.file.output.fdp = OPTreadValue(&context, "\n\0");
-
-            else if (strcmp(token1, "-cube") == 0) {
-                opt.file.output.cube = OPTreadValue(&context, "\n\0");
-                if (!opt.file.output.cube) {
-                    fprintf(stderr, "COMMAND ERROR: -cube requires an output directory\n");
-                    free(buffer);
-                    fclose(fileptr);
-                    return OPT_ERROR;
-                }
-            }
-
-			/** limit 設定 */
-			else if (strcmp(token1, "-limit") == 0)
-			{
-                token2 = strtok_r(NULL, " \t\r\n", &context);
-                if (!SetPatternLimit(token2)) {
-                    free(buffer);
-                    fclose(fileptr);
-                    return OPT_ERROR;
-                }
-			}
-
-			else
-			{
-				printf("\n	COMMAND ERROR: option setup is failed. ");
-				printf("%c%s%c is not expected.\n\n", '"', token1, '"');
-
-				return OPT_ERROR;
-			}
-		}
+		char* rest_of_line = (char*)NULL;
+		const char* name = strtok_r(line, " \t\r\n", &rest_of_line);
+		const char* value = OptionTakesValue(name) ? strtok_r(NULL, " \t\r\n", &rest_of_line) : NULL;
+		succeeded = ApplyOption(name, value, true);
 	}
 
-	free(buffer);
-
-	fclose(fileptr);
-
-	return OPT_OKAY;
+	free(line);
+	fclose(file);
+	return succeeded;
 }
 
 //*************************************************************************************************************
