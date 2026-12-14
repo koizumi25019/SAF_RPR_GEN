@@ -50,13 +50,13 @@ static int ComputeLevelOf(NLIST* net)
 	if (net->type == IN)                               // レベル0の起点（解析時にFFは存在しない）
 		return net->level = 0;
 
-	int lev = 0;
+	int level = 0;
 	for (int j = 0; j < net->n_in; j++)
 	{
-		int c = ComputeLevelOf(net->in[j]) + 1;
-		if (c > lev) lev = c;
+		int level_via_input = ComputeLevelOf(net->in[j]) + 1;
+		if (level_via_input > level) level = level_via_input;
 	}
-	return net->level = lev;
+	return net->level = level;
 }
 
 static void ComputeLevels(void)
