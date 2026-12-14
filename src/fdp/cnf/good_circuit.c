@@ -5,10 +5,30 @@
 #include <string.h>
 
 #include "fdp/cnf/cnf.h"
+#include "fdp/cnf/gate_clauses.h"
 #include "fdp/cnf/tpg_model.h"
 #include "fdp/context.h"
 #include "netlist/netlist.h"
 
+
+/* gate の正常回路用の節を作り、gate->consgc に保存する（解放は netlist 側）。 */
+static bool StoreGoodGateClauses(NLIST* gate)
+{
+	int length = GateClauseLength(gate);
+	int* clauses = (int*)malloc((size_t)length * sizeof(int));
+	if (clauses == NULL) {
+		printf("\n	SYSTEM ERROR: test pattern model generation failed. ");
+		printf("memory allocation failed. \n\n");
+		return false;
+	}
+
+	ClauseSink sink = { .solver = NULL, .buffer = clauses, .length = 0 };
+	EmitGateClauses(&sink, gate, false);
+
+	gate->consgc     = clauses;
+	gate->consgc_len = sink.length;
+	return true;
+}
 
 //*************************************************************************************************************
 //	@name		F@CreateConsGC
@@ -27,24 +47,21 @@ bool CreateConsGC(
 	{
 		switch (nl[i].type)
 		{
-		case AND:	CreateConsGC_AND(&nl[i]);	break;
-
-		case NAND:	CreateConsGC_NAND(&nl[i]);	break;
-
-		case OR:	CreateConsGC_OR(&nl[i]);	break;
-
-		case NOR:	CreateConsGC_NOR(&nl[i]);	break;
+		case AND:
+		case NAND:
+		case OR:
+		case NOR:
+		case EXOR:
+		case EXNOR:
+			if (!StoreGoodGateClauses(&nl[i])) return false;
+			break;
 
 		/* BUF/FOUT/INVは AssigneVarsGC で入力のリテラルを共有するため節を作らない */
 		case INV:
 		case BUF:
-		case FOUT:								break;
-
-		case EXOR:	CreateConsGC_XOR(&nl[i]);	break;
-
-		case EXNOR:	CreateConsGC_XNOR(&nl[i]);	break;
-
-		case IN:								break;
+		case FOUT:
+		case IN:
+			break;
 
 		default:
 			printf("\n	SYSTEM ERROR: test pattern model generation failed. ");
@@ -53,7 +70,7 @@ bool CreateConsGC(
 			return false;
 		}
 	}
-		return true;
+	return true;
 }
 
 /* 正常回路で入力と同値（BUF/FOUT）または反転（INV）になるゲート */
@@ -105,177 +122,4 @@ void AssigneVarsGC(
 	}
 
 	return;
-}
-
-//*************************************************************************************************************
-//	@name		F@CreateConsGC_AND
-//	@function	F	正常回路の制約を作成する -AND
-//	@return		F	(void)
-//*************************************************************************************************************
-void CreateConsGC_AND(
-	NLIST* netptr			  /**< ネットリストへのポインタ */
-)
-{
-	int n = netptr->n_in;
-	// 節1: n+1リテラル + 0；n個の節（各2リテラル + 0）
-	int sz = (n + 2) + n * 3;
-	int* arr = (int*)malloc(sz * sizeof(int));
-	int idx = 0;
-
-	// (-x1 ∨ -x2 ∨ ... ∨ z)
-	for (int i = 0; i < n; i++)
-		arr[idx++] = -netptr->in[i]->varsgc;
-	arr[idx++] = netptr->varsgc;
-	arr[idx++] = 0;
-
-	// (xi ∨ -z) for each i
-	for (int i = 0; i < n; i++) {
-		arr[idx++] = netptr->in[i]->varsgc;
-		arr[idx++] = -netptr->varsgc;
-		arr[idx++] = 0;
-	}
-
-	netptr->consgc     = arr;
-	netptr->consgc_len = sz;
-}
-
-//*************************************************************************************************************
-//	@name		F@CreateConsGC_NAND
-//	@function	F	正常回路の制約を作成する -NAND
-//	@return		F	(void)
-//*************************************************************************************************************
-void CreateConsGC_NAND(
-	NLIST* netptr			  /**< ネットリストへのポインタ */
-)
-{
-	int n = netptr->n_in;
-	int sz = (n + 2) + n * 3;
-	int* arr = (int*)malloc(sz * sizeof(int));
-	int idx = 0;
-
-	// (-x1 ∨ ... ∨ -xn ∨ -z)
-	for (int i = 0; i < n; i++)
-		arr[idx++] = -netptr->in[i]->varsgc;
-	arr[idx++] = -netptr->varsgc;
-	arr[idx++] = 0;
-
-	// (xi ∨ z) for each i
-	for (int i = 0; i < n; i++) {
-		arr[idx++] = netptr->in[i]->varsgc;
-		arr[idx++] = netptr->varsgc;
-		arr[idx++] = 0;
-	}
-
-	netptr->consgc     = arr;
-	netptr->consgc_len = sz;
-}
-
-//*************************************************************************************************************
-//	@name		F@CreateConsGC_OR
-//	@function	F	正常回路の制約を作成する -OR
-//	@return		F	(void)
-//*************************************************************************************************************
-void CreateConsGC_OR(
-	NLIST* netptr			  /**< ネットリストへのポインタ */
-)
-{
-	int n = netptr->n_in;
-	int sz = (n + 2) + n * 3;
-	int* arr = (int*)malloc(sz * sizeof(int));
-	int idx = 0;
-
-	// (x1 ∨ ... ∨ xn ∨ -z)
-	for (int i = 0; i < n; i++)
-		arr[idx++] = netptr->in[i]->varsgc;
-	arr[idx++] = -netptr->varsgc;
-	arr[idx++] = 0;
-
-	// (-xi ∨ z) for each i
-	for (int i = 0; i < n; i++) {
-		arr[idx++] = -netptr->in[i]->varsgc;
-		arr[idx++] = netptr->varsgc;
-		arr[idx++] = 0;
-	}
-
-	netptr->consgc     = arr;
-	netptr->consgc_len = sz;
-}
-
-//*************************************************************************************************************
-//	@name		F@CreateConsGC_NOR
-//	@function	F	正常回路の制約を作成する -NOR
-//	@return		F	(void)
-//*************************************************************************************************************
-void CreateConsGC_NOR(
-	NLIST* netptr			  /**< ネットリストへのポインタ */
-)
-{
-	int n = netptr->n_in;
-	int sz = (n + 2) + n * 3;
-	int* arr = (int*)malloc(sz * sizeof(int));
-	int idx = 0;
-
-	// (x1 ∨ ... ∨ xn ∨ z)
-	for (int i = 0; i < n; i++)
-		arr[idx++] = netptr->in[i]->varsgc;
-	arr[idx++] = netptr->varsgc;
-	arr[idx++] = 0;
-
-	// (-xi ∨ -z) for each i
-	for (int i = 0; i < n; i++) {
-		arr[idx++] = -netptr->in[i]->varsgc;
-		arr[idx++] = -netptr->varsgc;
-		arr[idx++] = 0;
-	}
-
-	netptr->consgc     = arr;
-	netptr->consgc_len = sz;
-}
-
-//*************************************************************************************************************
-//	@name		F@CreateConsGC_XOR
-//	@function	F	正常回路の制約を作成する -XOR
-//	@return		F	(void)
-//*************************************************************************************************************
-void CreateConsGC_XOR(
-	NLIST* netptr			  /**< ネットリストへのポインタ */
-)
-{
-	int a = netptr->in[0]->varsgc;
-	int b = netptr->in[1]->varsgc;
-	int z = netptr->varsgc;
-	// (-a∨-b∨-z), (a∨b∨-z), (a∨-b∨z), (-a∨b∨z) → 16 ints
-	int tmp[] = {
-		-a, -b, -z, 0,
-		 a,  b, -z, 0,
-		 a, -b,  z, 0,
-		-a,  b,  z, 0
-	};
-	netptr->consgc = (int*)malloc(16 * sizeof(int));
-	memcpy(netptr->consgc, tmp, 16 * sizeof(int));
-	netptr->consgc_len = 16;
-}
-
-//*************************************************************************************************************
-//	@name		F@CreateConsGC_XNOR
-//	@function	F	正常回路の制約を作成する -XNOR
-//	@return		F	(void)
-//*************************************************************************************************************
-void CreateConsGC_XNOR(
-	NLIST* netptr			  /**< ネットリストへのポインタ */
-)
-{
-	int a = netptr->in[0]->varsgc;
-	int b = netptr->in[1]->varsgc;
-	int z = netptr->varsgc;
-	// (a∨b∨z), (-a∨-b∨z), (-a∨b∨-z), (a∨-b∨-z) → 16 ints
-	int tmp[] = {
-		 a,  b,  z, 0,
-		-a, -b,  z, 0,
-		-a,  b, -z, 0,
-		 a, -b, -z, 0
-	};
-	netptr->consgc = (int*)malloc(16 * sizeof(int));
-	memcpy(netptr->consgc, tmp, 16 * sizeof(int));
-	netptr->consgc_len = 16;
 }

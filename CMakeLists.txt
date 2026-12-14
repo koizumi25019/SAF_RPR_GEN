@@ -22,6 +22,7 @@ set(SOURCES
     src/fdp/cnf/detection_circuit.c
     src/fdp/cnf/faulty_circuit.c
     src/fdp/cnf/good_circuit.c
+    src/fdp/cnf/gate_clauses.c
     src/common/memory.c
     src/io/file.c
     src/fault/hash.c
