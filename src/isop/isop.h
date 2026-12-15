@@ -9,5 +9,8 @@
  */
 #include <stdbool.h>
 
+/** 呼び出し側で解放する。 */
+char* OutputPath(const char* fdp_path);
+
 /** cube_directory の *_cube.txt からISOPを求め、CSVと標準出力へ書く。n_inputs は回路のPI数。 */
 bool RunIsop(const char* cube_directory, const char* fdp_path, int n_inputs);

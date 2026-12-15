@@ -180,6 +180,7 @@ def verify(path, directory, capture=False):
 
 def run(binary, directory, circuit, extra='', cli=(), capture=False, success=True, model='-tdf\n'):
     directory.mkdir(parents=True, exist_ok=True)
+    (directory / 'fdp.csv').unlink(missing_ok=True)
     config = directory / 'run.set'
     config.write_text(model + f'-net {circuit}\n-fdp {directory}/fdp.csv\n'
                       f'-log {directory}/time.log\n' + extra)

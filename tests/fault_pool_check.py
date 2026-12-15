@@ -37,6 +37,7 @@ def settings(label, circuit='c17a', jobs=1, limit=0, extra=''):
 
 def run(label, binary=RELEASE, env_extra=None, **options):
     directory, config = settings(label, **options)
+    (directory / 'fdp.csv').unlink(missing_ok=True)
     env = dict(ENV, **(env_extra or {}))
     # The old reference supports cube reuse; disable it for a valid comparison.
     if options.get('jobs', 1) is None:

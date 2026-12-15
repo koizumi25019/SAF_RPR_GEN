@@ -1,6 +1,7 @@
 //-------------------------------------------------------------------------------------------------------------
 //	インクルード
 //-------------------------------------------------------------------------------------------------------------
+#include <stdio.h>
 #include <stdlib.h>
 
 #include "fdp/cube_set.h"
@@ -15,6 +16,11 @@ void cubeset_init(CubeSet* cs, int cap)
 {
 	if (cap <= 0) cap = CUBESET_MIN_CAP;
 	cs->data = (char**)malloc((size_t)cap * sizeof(char*));
+	if (!cs->data)
+	{
+		fprintf(stderr, "ERROR: cubeset_init: malloc failed\n");
+		exit(1);
+	}
 	cs->n    = 0;
 	cs->cap  = cap;
 }
@@ -28,7 +34,13 @@ void cubeset_push(CubeSet* cs, char* cube)
 	if (cs->n == cs->cap)
 	{
 		cs->cap  = (cs->cap > 0) ? cs->cap * 2 : CUBESET_MIN_CAP;
-		cs->data = (char**)realloc(cs->data, (size_t)cs->cap * sizeof(char*));
+		char** data = (char**)realloc(cs->data, (size_t)cs->cap * sizeof(char*));
+		if (!data)
+		{
+			fprintf(stderr, "ERROR: cubeset_push: realloc failed\n");
+			exit(1);
+		}
+		cs->data = data;
 	}
 	cs->data[cs->n++] = cube;
 }

@@ -123,13 +123,7 @@ static char* DefaultOutputPath(const char* fdp_path)
     return path;
 }
 
-static bool SamePath(const char* a, const char* b)
-{
-    return a && b && strcmp(a, b) == 0;
-}
-
-bool FinalizeCoverageConfig(CoverageConfig* config, const char* fdp_path,
-                            const char* log_path, const char* cube_path)
+bool FinalizeCoverageConfig(CoverageConfig* config, const char* fdp_path)
 {
     if (!config->enabled) {
         if (config->without_replacement || config->output) {
@@ -141,10 +135,5 @@ bool FinalizeCoverageConfig(CoverageConfig* config, const char* fdp_path,
     }
     if (!config->output) config->output = DefaultOutputPath(fdp_path);
     if (!config->output) return false;
-    if (SamePath(config->output, fdp_path) || SamePath(config->output, log_path) ||
-        SamePath(config->output, cube_path)) {
-        fprintf(stderr, "COMMAND ERROR: %s must differ from -fdp, -log and -cube\n", OPTION_OUTPUT);
-        return false;
-    }
     return true;
 }

@@ -114,6 +114,10 @@ static bool AccumulateFaults(FILE* csv, const char* path, CoverageModel* model, 
         }
         CoverageModelAddFault(model, density);
     }
+    if (ferror(csv)) {
+        fprintf(stderr, "ERROR: calc F: cannot read %s\n", path);
+        ok = false;
+    }
     mpf_clear(density);
     free(line);
     if (ok && counts->total == 0) {
