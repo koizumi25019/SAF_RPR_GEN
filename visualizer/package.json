@@ -1,0 +1,52 @@
+{
+  "name": "saf-code-visualizer",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "analyze": "tsx analyzer/src/cli.ts analyze",
+    "validate": "tsx analyzer/src/cli.ts validate",
+    "validate:strict": "tsx analyzer/src/cli.ts validate --strict",
+    "content:accept": "tsx analyzer/src/cli.ts accept",
+    "report": "tsx analyzer/src/cli.ts report",
+    "dev": "vite --host 0.0.0.0",
+    "build": "npm run analyze && npm run validate && tsc --noEmit && vite build && tsx scripts/package.ts",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "check": "tsc --noEmit && eslint . && vitest run",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "scope": "node scripts/check-scope.mjs",
+    "verify:artifacts": "tsx scripts/verify-artifacts.ts",
+    "format": "prettier --write \"analyzer/**/*.ts\" \"web/**/*.{ts,tsx,css}\" \"scripts/*.{ts,mjs}\" \"e2e/*.ts\" \"*.{ts,js}\""
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "3.1.5",
+    "@xyflow/react": "13.1.0",
+    "fast-xml-parser": "5.12.1",
+    "highlight.js": "11.13.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}

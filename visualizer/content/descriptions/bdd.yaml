@@ -1,0 +1,28 @@
+- id: src/fdp/bdd/probability.c::RunBDD
+  summary: キューブの和集合をBDDにし、ミン項数をGMPへ取り込んで検出確率を計算します。
+  detail: 各キューブのBDDを論理和でまとめ、CUDDの多倍長ミン項数をmpz_importでGMPに取り込みます。全PI数を分母の指数として、2^nvarsで割ります。上限で打ち切られた場合は、列挙済みの集合に対する確率になります。
+  status: draft
+  notes:
+    - 初稿。対応するソースとdocsの記述を照合して作成。人によるレビュー待ち。
+  links:
+    - label: アーキテクチャ
+      href: docs/architecture.md
+  verified:
+    bodyHash: c671089a0a175fe9
+    sigHash: 240ddea22ea30ebd
+    atCommit: 1ae798bd4b3bb690dd17b908e282bcc6c578b479
+    calls:
+      - src/fdp/bdd/probability.c::parseCube
+- id: src/fdp/bdd/probability.c::parseCube
+  summary: 0/1/Xの1キューブを、各変数のリテラルの論理積からBDDへ変換します。
+  status: draft
+  notes:
+    - 初稿。対応するソースとdocsの記述を照合して作成。人によるレビュー待ち。
+  links:
+    - label: アーキテクチャ
+      href: docs/architecture.md
+  verified:
+    bodyHash: bffd5dc383ccf620
+    sigHash: f2e2ea54902635b7
+    atCommit: 1ae798bd4b3bb690dd17b908e282bcc6c578b479
+    calls: []

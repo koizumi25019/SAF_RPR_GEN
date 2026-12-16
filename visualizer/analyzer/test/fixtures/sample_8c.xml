@@ -1,0 +1,196 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.9.8" xml:lang="en-US">
+  <compounddef id="sample_8c" kind="file" language="C++">
+    <compoundname>sample.c</compoundname>
+    <includes refid="sample_8h" local="yes">sample.h</includes>
+    <incdepgraph>
+      <node id="1">
+        <label>src/sample.c</label>
+        <link refid="sample_8c"/>
+        <childnode refid="2" relation="include">
+        </childnode>
+      </node>
+      <node id="2">
+        <label>sample.h</label>
+        <link refid="sample_8h"/>
+      </node>
+    </incdepgraph>
+    <sectiondef kind="var">
+      <memberdef kind="variable" id="sample_8c_1aea6597978f909ecc0b1f60f4a15b7250" prot="public" static="yes" mutable="no">
+        <type>int(*</type>
+        <definition>int(* table[2])(int)</definition>
+        <argsstring>[2])(int)</argsstring>
+        <name>table</name>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="src/sample.c" line="4" column="8" bodyfile="src/sample.c" bodystart="4" bodyend="-1"/>
+        <referencedby refid="sample_8c_1a295b9a0b9069528e65ef0d3f6887f35a" compoundref="sample_8c" startline="19" endline="19">indirect</referencedby>
+        <referencedby refid="sample_8c_1a1592d8463e437d58a07bc9eb1a7d2c38" compoundref="sample_8c" startline="6" endline="6">init_table</referencedby>
+      </memberdef>
+    </sectiondef>
+    <sectiondef kind="func">
+      <memberdef kind="function" id="sample_8c_1a3738fb7684bafe503c7c79a4b4d42e8f" prot="public" static="no" extern="yes" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type>int</type>
+        <definition>int ccadical_solve</definition>
+        <argsstring>(void *solver)</argsstring>
+        <name>ccadical_solve</name>
+        <param>
+          <type>void *</type>
+          <declname>solver</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="src/sample.c" line="2" column="12" declfile="src/sample.c" declline="2" declcolumn="12"/>
+        <referencedby refid="sample_8c_1a4730ab1a0346cfabe1f8d0736dcefacf" compoundref="sample_8c" startline="7" endline="12">worker</referencedby>
+      </memberdef>
+      <memberdef kind="function" id="sample_8c_1a79991f4a5abea4f0c2c33e641853e7d5" prot="public" static="yes" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type>int</type>
+        <definition>static int local</definition>
+        <argsstring>(int value)</argsstring>
+        <name>local</name>
+        <param>
+          <type>int</type>
+          <declname>value</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="src/sample.c" line="3" column="12" bodyfile="src/sample.c" bodystart="3" bodyend="3"/>
+        <referencedby refid="sample_8c_1a1592d8463e437d58a07bc9eb1a7d2c38" compoundref="sample_8c" startline="6" endline="6">init_table</referencedby>
+        <referencedby refid="sample_8c_1a4730ab1a0346cfabe1f8d0736dcefacf" compoundref="sample_8c" startline="7" endline="12">worker</referencedby>
+      </memberdef>
+      <memberdef kind="function" id="sample_8c_1a1592d8463e437d58a07bc9eb1a7d2c38" prot="public" static="yes" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type>void</type>
+        <definition>static void init_table</definition>
+        <argsstring>(void)</argsstring>
+        <name>init_table</name>
+        <param>
+          <type>void</type>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="src/sample.c" line="6" column="13" bodyfile="src/sample.c" bodystart="6" bodyend="6"/>
+        <references refid="sample_8c_1a79991f4a5abea4f0c2c33e641853e7d5" compoundref="sample_8c" startline="3" endline="3">local</references>
+        <references refid="sample_8c_1aea6597978f909ecc0b1f60f4a15b7250" compoundref="sample_8c" startline="4">table</references>
+        <references refid="sample_8c_1a4730ab1a0346cfabe1f8d0736dcefacf" compoundref="sample_8c" startline="7" endline="12">worker</references>
+        <referencedby refid="sample_8c_1a295b9a0b9069528e65ef0d3f6887f35a" compoundref="sample_8c" startline="19" endline="19">indirect</referencedby>
+      </memberdef>
+      <memberdef kind="function" id="sample_8c_1a4730ab1a0346cfabe1f8d0736dcefacf" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type>int</type>
+        <definition>int worker</definition>
+        <argsstring>(int value)</argsstring>
+        <name>worker</name>
+        <param>
+          <type>int</type>
+          <declname>value</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="src/sample.c" line="7" column="5" bodyfile="src/sample.c" bodystart="7" bodyend="12"/>
+        <references refid="sample_8c_1a3738fb7684bafe503c7c79a4b4d42e8f">ccadical_solve</references>
+        <references refid="sample_8c_1a79991f4a5abea4f0c2c33e641853e7d5" compoundref="sample_8c" startline="3" endline="3">local</references>
+        <referencedby refid="sample_8c_1a1592d8463e437d58a07bc9eb1a7d2c38" compoundref="sample_8c" startline="6" endline="6">init_table</referencedby>
+      </memberdef>
+      <memberdef kind="function" id="sample_8c_1aa450f1419bd21e67b6ccf6fc25f159d9" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type>int</type>
+        <definition>int recursive</definition>
+        <argsstring>(int n)</argsstring>
+        <name>recursive</name>
+        <param>
+          <type>int</type>
+          <declname>n</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="src/sample.c" line="13" column="5" bodyfile="src/sample.c" bodystart="13" bodyend="15"/>
+        <references refid="sample_8c_1aa450f1419bd21e67b6ccf6fc25f159d9" compoundref="sample_8c" startline="13" endline="15">recursive</references>
+        <referencedby refid="sample_8c_1aa450f1419bd21e67b6ccf6fc25f159d9" compoundref="sample_8c" startline="13" endline="15">recursive</referencedby>
+      </memberdef>
+      <memberdef kind="function" id="sample_8c_1a6ee61fb5d19c0dd3142979a29ae66c75" prot="public" static="yes" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type>int</type>
+        <definition>static int pair_b</definition>
+        <argsstring>(int n)</argsstring>
+        <name>pair_b</name>
+        <param>
+          <type>int</type>
+          <declname>n</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="src/sample.c" line="18" column="12" bodyfile="src/sample.c" bodystart="18" bodyend="18" declfile="src/sample.c" declline="16" declcolumn="12"/>
+        <references refid="sample_8c_1a4899c3767a80f618884984f0462dcdd0" compoundref="sample_8c" startline="17" endline="17">pair_a</references>
+        <referencedby refid="sample_8c_1a4899c3767a80f618884984f0462dcdd0" compoundref="sample_8c" startline="17" endline="17">pair_a</referencedby>
+      </memberdef>
+      <memberdef kind="function" id="sample_8c_1a4899c3767a80f618884984f0462dcdd0" prot="public" static="yes" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type>int</type>
+        <definition>static int pair_a</definition>
+        <argsstring>(int n)</argsstring>
+        <name>pair_a</name>
+        <param>
+          <type>int</type>
+          <declname>n</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="src/sample.c" line="17" column="12" bodyfile="src/sample.c" bodystart="17" bodyend="17"/>
+        <references refid="sample_8c_1a6ee61fb5d19c0dd3142979a29ae66c75" compoundref="sample_8c" startline="18" endline="18">pair_b</references>
+        <referencedby refid="sample_8c_1a6ee61fb5d19c0dd3142979a29ae66c75" compoundref="sample_8c" startline="18" endline="18">pair_b</referencedby>
+      </memberdef>
+      <memberdef kind="function" id="sample_8c_1a295b9a0b9069528e65ef0d3f6887f35a" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type>int</type>
+        <definition>int indirect</definition>
+        <argsstring>(int n)</argsstring>
+        <name>indirect</name>
+        <param>
+          <type>int</type>
+          <declname>n</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="src/sample.c" line="19" column="5" bodyfile="src/sample.c" bodystart="19" bodyend="19"/>
+        <references refid="sample_8c_1a1592d8463e437d58a07bc9eb1a7d2c38" compoundref="sample_8c" startline="6" endline="6">init_table</references>
+        <references refid="sample_8c_1aea6597978f909ecc0b1f60f4a15b7250" compoundref="sample_8c" startline="4">table</references>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="src/sample.c"/>
+  </compounddef>
+</doxygen>

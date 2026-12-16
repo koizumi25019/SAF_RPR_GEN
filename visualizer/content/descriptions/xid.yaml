@@ -1,0 +1,80 @@
+- id: src/fdp/xid/XID.c::InlineXID
+  summary: SATモデルを故障シミュレーションと3値含意で広げ、PIごとの0/1/X文字列を返します。
+  detail: 正常値をSATモデルから復元して2値故障シミュレーションを行い、最初の検出観測点を使って3値の要求を正当化します。TDFでは1時刻目の励起条件も保持します。正常CNF範囲外のPIはXにします。返した文字列の所有権は呼び出し側へ渡ります。
+  status: draft
+  notes:
+    - 初稿。対応するソースとdocsの記述を照合して作成。人によるレビュー待ち。
+  links:
+    - label: アーキテクチャ
+      href: docs/architecture.md
+  verified:
+    bodyHash: e93263d230a7eff1
+    sigHash: 8250a4afd5d40c1f
+    atCommit: 1ae798bd4b3bb690dd17b908e282bcc6c578b479
+    calls:
+      - src/fdp/cnf/normal_scope_values.c::NormalScopeModelValues
+      - src/fdp/cnf/normal_scope.c::NormalScopeRequiredNet
+      - src/fdp/xid/xid_fsim.c::xid_fsim
+      - src/fdp/xid/XID.c::Xfilling
+      - src/fdp/xid/XID.c::xid_ensure_scratch
+- id: src/fdp/xid/XID.c::Xfilling
+  summary: 検出POと故障サイトから、故障伝搬パスと3値の要求を正当化します。
+  status: draft
+  notes:
+    - 初稿。対応するソースとdocsの記述を照合して作成。人によるレビュー待ち。
+  links:
+    - label: アーキテクチャ
+      href: docs/architecture.md
+  verified:
+    bodyHash: 8ec9e832d0fafb32
+    sigHash: fc981fe4c4a278b7
+    atCommit: 1ae798bd4b3bb690dd17b908e282bcc6c578b479
+    calls:
+      - src/fdp/xid/xid_adapter.c::check_lev_reverse
+      - src/fdp/xid/xid_adapter.c::dequeue
+      - src/fdp/xid/xid_adapter.c::enqueue
+      - src/fdp/xid/xid_adapter.c::get_total_net_count
+      - src/fdp/xid/xid_adapter.c::isQueueEmpty
+      - src/fdp/xid/xid_adapter.c::pop_lev_net
+      - src/fdp/xid/xid_adapter.c::resetQueue
+      - src/fdp/xid/xid_backward_imp_limited.c::xid_backward_imp_limited
+      - src/fdp/xid/xid_backward_imp.c::xid_backward_imp
+      - src/fdp/xid/xid_forward_imp.c::xid_forward_imp
+      - src/fdp/xid/XID.c::ED_push_Xpath
+- id: src/fdp/xid/XID.c::xid_ensure_scratch
+  summary: XIDのゲート別テーブル・キュー・レベルスタック・作業領域を初回に準備します。
+  status: draft
+  notes:
+    - 初稿。対応するソースとdocsの記述を照合して作成。人によるレビュー待ち。
+  links:
+    - label: アーキテクチャ
+      href: docs/architecture.md
+  verified:
+    bodyHash: 625a8407fa51e118
+    sigHash: 7b4def4a99356ee8
+    atCommit: 1ae798bd4b3bb690dd17b908e282bcc6c578b479
+    calls:
+      - src/fdp/xid/xid_adapter.c::createQueue
+      - src/fdp/xid/xid_adapter.c::xid_lev_init
+      - src/fdp/xid/xid_backward_imp_limited.c::init_xid_bimp_limited_table
+      - src/fdp/xid/xid_backward_imp.c::init_xid_bimp_table
+      - src/fdp/xid/xid_forward_imp.c::init_xid_fimp_table
+      - src/fdp/xid/XID.c::init_xid_fpath_table
+- id: src/fdp/xid/xid_fsim.c::xid_fsim
+  summary: 故障サイトの値を反転し、イベント駆動で対象観測点まで故障をシミュレーションします。
+  status: draft
+  notes:
+    - 初稿。対応するソースとdocsの記述を照合して作成。人によるレビュー待ち。
+  links:
+    - label: アーキテクチャ
+      href: docs/architecture.md
+  verified:
+    bodyHash: 5fb1fc0af4086c54
+    sigHash: 6de393986752c8a0
+    atCommit: 1ae798bd4b3bb690dd17b908e282bcc6c578b479
+    calls:
+      - src/fdp/xid/xid_adapter.c::check_lev
+      - src/fdp/xid/xid_adapter.c::get_total_net_count
+      - src/fdp/xid/xid_adapter.c::pop_lev_net
+      - src/fdp/xid/xid_fsim.c::ED_push_out
+      - src/fdp/xid/xid_fsim.c::init_ed_sppfp_table

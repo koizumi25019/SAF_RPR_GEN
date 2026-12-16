@@ -1,0 +1,65 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.9.8" xml:lang="en-US">
+  <compounddef id="sample_8h" kind="file" language="C++">
+    <compoundname>sample.h</compoundname>
+    <includedby refid="sample_8c" local="yes">src/sample.c</includedby>
+    <invincdepgraph>
+      <node id="2">
+        <label>src/sample.c</label>
+        <link refid="sample_8c"/>
+      </node>
+      <node id="1">
+        <label>src/sample.h</label>
+        <link refid="sample_8h"/>
+        <childnode refid="2" relation="include">
+        </childnode>
+      </node>
+    </invincdepgraph>
+    <sectiondef kind="func">
+      <memberdef kind="function" id="sample_8h_1a4730ab1a0346cfabe1f8d0736dcefacf" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type>int</type>
+        <definition>int worker</definition>
+        <argsstring>(int value)</argsstring>
+        <name>worker</name>
+        <param>
+          <type>int</type>
+          <declname>value</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="src/sample.h" line="3" column="5" bodyfile="src/sample.c" bodystart="7" bodyend="12" declfile="src/sample.h" declline="3" declcolumn="5"/>
+        <references refid="sample_8c_1a3738fb7684bafe503c7c79a4b4d42e8f">ccadical_solve</references>
+        <references refid="sample_8c_1a79991f4a5abea4f0c2c33e641853e7d5" compoundref="sample_8c" startline="3" endline="3">local</references>
+        <referencedby refid="sample_8c_1a1592d8463e437d58a07bc9eb1a7d2c38" compoundref="sample_8c" startline="6" endline="6">init_table</referencedby>
+      </memberdef>
+      <memberdef kind="function" id="sample_8h_1aa450f1419bd21e67b6ccf6fc25f159d9" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type>int</type>
+        <definition>int recursive</definition>
+        <argsstring>(int n)</argsstring>
+        <name>recursive</name>
+        <param>
+          <type>int</type>
+          <declname>n</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="src/sample.h" line="4" column="5" bodyfile="src/sample.c" bodystart="13" bodyend="15" declfile="src/sample.h" declline="4" declcolumn="5"/>
+        <references refid="sample_8c_1aa450f1419bd21e67b6ccf6fc25f159d9" compoundref="sample_8c" startline="13" endline="15">recursive</references>
+        <referencedby refid="sample_8c_1aa450f1419bd21e67b6ccf6fc25f159d9" compoundref="sample_8c" startline="13" endline="15">recursive</referencedby>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="src/sample.h"/>
+  </compounddef>
+</doxygen>
