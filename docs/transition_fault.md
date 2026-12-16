@@ -25,19 +25,15 @@ CLIと `.set` の両方で `-tdf` / `-saf` を指定できる。省略時はSAF�
 ```bash
 mkdir -p output/tdf/full/{fdp,log}
 cd build
-./main_release -set ../input/script/tdf/s27_tdf.set
+./main_release -set ../input/script/tdf/s27_tdf_list.set
 # CLIで.setの指定を上書きする場合
-./main_release -set ../input/script/tdf/s27_tdf.set -tdf -jobs 4
+./main_release -set ../input/script/tdf/s27_tdf_list.set -tdf -jobs 4
 ```
 
-提供設定は `{s27,s208,s5378}_tdf{,_list}.set`。
-`_tdf.set` は故障リストなしで全代表故障を自動生成し、`_tdf_list.set` は同梱故障リストを読む。
-s27/s208は無制限、s5378は `-limit 30`。
-s5378の出力には `output/tdf/limit30/{fdp,log}` を作成する。
-追加の `{s9234,s35932,s38417,b14,b17}_tdf.set` は全代表故障を自動生成し、`-limit 30` を使う。
-並列数は既存SAF設定に合わせ、s9234/s35932/s38417は `-jobs 1`、b14/b17は `-jobs 12`。
-出力先は `output/tdf/limit30/{fdp,log}/<回路名>_tdf.{csv,txt}`。
-SAFとTDFのCSV・ログは異なる名前にしてある。切替だけでは出力パスは変わらない。
+全代表故障を対象にする実行は、`input/script/tdf/common.set` の `{circuit}` を回路名に置き換えて行う
+（`./scripts/run.sh tdf s27`。出力は `output/tdf/{fdp,log}/<回路名>.{csv,txt}`、上限はひな形の `-limit`）。
+`{s27,s208,s5378}_tdf_list.set` は同梱故障リストを読む個別設定で、s27/s208は無制限、s5378は `-limit 30`
+（出力は `output/tdf/{full,limit30}/`）。
 
 任意の故障リストは、各行を `信号名 STR` または `信号名 STF` とする。
 空白・タブを区切りに使える。モデルと異なる故障タイプはエラー。

@@ -1,8 +1,0 @@
--net ../input/circuit/saf/s13207_C.v
-#-fault ../input/fault/saf/s13207_C_unred.txt
--log ../output/saf/limit30/log/s13207_C.txt
--fdp ../output/saf/limit30/fdp/s13207_C.csv
--limit 30
--jobs 15
-#-equiv ../input/equivpair/s13207_C_equivpair.txt
--progress on

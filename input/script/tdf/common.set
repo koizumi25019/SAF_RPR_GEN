@@ -1,0 +1,11 @@
+# 回路ごとの .set が無いTDFの設定名に使うひな形。波括弧の circuit は run.sh が回路名（_tdf を除く）に置き換える。
+-tdf
+-net ../input/circuit/tdf/{circuit}.v
+-log ../output/tdf/log/{circuit}.txt
+-fdp ../output/tdf/fdp/{circuit}.csv
+-limit 0
+-jobs 15
+-progress on
+#-cube ../output/tdf/cube/{circuit}
+#-cube_fdp_max 0.001
+#-isop

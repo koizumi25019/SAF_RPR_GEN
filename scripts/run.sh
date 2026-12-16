@@ -5,6 +5,7 @@ set -u
 usage() {
     echo "使い方: $0 saf|tdf <設定名> [設定名 ...]"
     echo "例: $0 saf c17a; $0 tdf s27 s208_tdf_list"
+    echo "<設定名>.set が無ければ common.set の {circuit} を設定名に置き換えて実行する"
 }
 if [ "${1:-}" = --help ] || [ "${1:-}" = -h ]; then
     usage
@@ -28,6 +29,29 @@ if [ ! -x ./main_release ]; then
     exit 1
 fi
 
+# ひな形から回路の .set を作り、そのパスを表示する。実行条件の記録としてログの横に残す。
+expand_template() {
+    local template=$1 circuit=$2 text line key value log result=""
+    text=$(<"$template") || return 1
+    text=${text//'{circuit}'/$circuit}
+    while IFS= read -r line; do
+        read -r key value <<<"${line%$'\r'}"
+        if { [ "$key" = -equiv ] || [ "$key" = -fault ]; } && [ ! -f "$value" ]; then
+            echo "$value が無いので $key なしで実行" >&2
+            continue
+        fi
+        [ "$key" = -log ] && log=$value
+        result+="$line"$'\n'
+    done <<<"$text"
+    if [ -z "${log:-}" ]; then
+        echo "$template に -log が無い" >&2
+        return 1
+    fi
+    mkdir -p "$(dirname "$log")" || return 1
+    printf '%s' "$result" > "${log%.txt}.set" || return 1
+    echo "${log%.txt}.set"
+}
+
 total=$#
 index=0
 failed=()
@@ -48,9 +72,16 @@ for requested in "$@"; do
     setfile="../input/script/$model/$name.set"
     echo "===== [$index/$total] $model/$name 開始 $(date '+%T') ====="
     if [ ! -f "$setfile" ]; then
-        echo "$setfile が見つからない" >&2
-        failed+=("$name (no .set)")
-        continue
+        template="../input/script/$model/common.set"
+        if [ ! -f "$template" ]; then
+            echo "$setfile が見つからない" >&2
+            failed+=("$name (no .set)")
+            continue
+        fi
+        if ! setfile=$(expand_template "$template" "${name%_tdf}"); then
+            failed+=("$name (common.set)")
+            continue
+        fi
     fi
     # SAF/TDF共通で設定に記載された出力ディレクトリを準備する。
     if ! python3 - "$setfile" <<'PY'

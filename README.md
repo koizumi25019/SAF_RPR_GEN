@@ -36,6 +36,11 @@ build/                  ビルド生成物と隔離検証の作業領域
 
 `<条件>` は `.set` に指定した列挙上限に合わせ、`full`（無制限）、`limit30`などとする。
 出力先は `.set` の `-fdp`・`-log` で明示する。`-limit`だけを変えても出力先は自動変更されない。
+個別の `.set` が無い回路は、`input/script/{saf,tdf}/common.set` の `{circuit}` を指定した名前に置き換えて実行する
+（`./scripts/run.sh saf s5378_C`）。`-equiv`・`-fault` は指すファイルが無ければ外す。
+実際に使った設定は `-log` の横に `<回路名>.set` として残る。
+この場合の出力先は上限で分けず `output/{saf,tdf}/{fdp,log,cube}/` で、同じ回路を再実行すると上書きする。
+
 既存結果は内容を変えずSAF/TDF別に移動済み。過去の `cube_analysis/` も対応するモデル・条件の下に保管する。
 `output/` はGit管理対象。`build/` はGit管理外。
 
@@ -62,17 +67,15 @@ cmake --build build --parallel
 ./scripts/run.sh tdf s27_tdf_list s208_tdf_list
 ```
 
-設定名は `input/script/<モデル>/` 内のファイル名を指定する（`.set`は省略可能）。
+設定名は `input/script/<モデル>/` 内のファイル名（`.set`は省略可能）か、回路名（`common.set`を使う）を指定する。
 TDFは `s27` のように `_tdf` を省略して指定できる。
 複数設定では失敗しても残りを続行し、1件でも失敗すれば非ゼロで終了する。
 
-既定の実験セットも用意している。`run_experiments.sh`・`run_itc99.sh`・`run_tdf.sh`は、引数で対象を置き換えられる。
+まとめて実行するときは、設定名を並べて指定する。
 
 ```bash
-./scripts/run_experiments.sh             # SAF: ISCASの7回路
-./scripts/run_itc99.sh                   # SAF: b14・b17
-./scripts/run_tdf.sh                     # TDF: s9234・s35932・s38417・b14・b17
-./scripts/run_tdf.sh s9234 b14           # 対象を指定
+./scripts/run.sh saf s5378_C s9234_C s13207_C s15850_C s35932_C s38417_C s38584_C  # SAF: ISCASの7回路
+./scripts/run.sh tdf s9234 s35932 s38417 b14 b17                                    # TDF
 ```
 
 通知を使う場合は `DISCORD_WEBHOOK_URL` を環境変数で設定する。`NO_DISCORD=1`で無効にできる。

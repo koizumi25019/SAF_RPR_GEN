@@ -1,0 +1,13 @@
+# 回路ごとの .set が無い設定名に使うひな形。波括弧の circuit は run.sh が回路名に置き換える。
+# -equiv / -fault は、指すファイルが無ければ run.sh がその行を外す。
+-net ../input/circuit/saf/{circuit}.v
+-fault ../input/fault/saf/det_{circuit}.txt
+-log ../output/saf/log/{circuit}.txt
+-fdp ../output/saf/fdp/{circuit}.csv
+-limit 0
+-jobs 15
+-progress on
+-equiv ../input/equivpair/{circuit}_equivpair.txt
+#-cube ../output/saf/cube/{circuit}
+#-cube_fdp_max 0.001
+#-isop

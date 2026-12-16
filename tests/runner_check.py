@@ -31,7 +31,8 @@ def main():
     parser.add_argument('--binary', type=Path, required=True)
     args = parser.parse_args()
     binary = args.binary.resolve()
-    configs = list((ROOT / 'input/script').rglob('*.set'))
+    # common.set は {circuit} を含むひな形なので、下の実行で確認する。
+    configs = [p for p in (ROOT / 'input/script').rglob('*.set') if p.name != 'common.set']
     assert configs
     for config in configs:
         model = config.parent.name
@@ -78,11 +79,10 @@ def main():
             stream.write('\n-cube ../output/saf/full/cube/c17a\n')
         run('run.sh', 'saf', 'c17a')
         assert list((root / 'output/saf/full/cube/c17a').glob('*_sa0_cube.txt'))
-        run('run_experiments.sh', 'c17a_test')
-        run('run_itc99.sh', 'c17a')
-        run('run_tdf.sh', 's27', 's27_tdf_list.set', 's208_tdf_list')
-        for name in ('s27_tdf', 's27_tdf_list', 's208_tdf_list'):
-            assert (root / f'output/tdf/full/fdp/{name}.csv').stat().st_size > 0
+        run('run.sh', 'saf', 'c17a_test')
+        run('run.sh', 'tdf', 's27', 's27_tdf_list.set', 's208_tdf_list')
+        for name in ('fdp/s27', 'full/fdp/s27_tdf_list', 'full/fdp/s208_tdf_list'):
+            assert (root / f'output/tdf/{name}.csv').stat().st_size > 0
         run('run.sh', 'saf', 'missing', 'c17a', status=1)
         bad = root / 'input/script/saf/bad.set'
         bad.write_text('-net ../input/circuit/saf/missing.v\n'
@@ -91,6 +91,14 @@ def main():
         (root / 'output/saf/full/fdp/c17a.csv').unlink()
         run('run.sh', 'saf', 'bad', 'c17a', status=1)
         assert (root / 'output/saf/full/fdp/c17a.csv').is_file()
+
+        # 個別の .set が無い回路は common.set から作る（equiv が無ければ外す）。
+        (root / 'input/equivpair').mkdir()
+        (root / 'input/script/saf/c17a.set').unlink()
+        run('run.sh', 'saf', 'c17a')
+        assert '-equiv' not in options(root / 'output/saf/log/c17a.set')
+        assert projection(root / 'output/saf/fdp/c17a.csv') == projection(
+            ROOT / 'tests/expected/saf/c17a_result.csv')
 
     print(f'{len(configs)} settings, golden FDP, SAF/TDF batch execution and failure handling: PASS')
 

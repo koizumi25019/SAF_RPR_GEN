@@ -1,8 +1,0 @@
--net ../input/circuit/saf/s9234_C.v
-#-fault ../input/fault/saf/s9234_C_unred.txt
--log ../output/saf/limit30/log/s9234_C.txt
--fdp ../output/saf/limit30/fdp/s9234_C.csv
--limit 30
--jobs 15
-#-equiv ../input/equivpair/s9234_C_equivpair.txt
--progress on

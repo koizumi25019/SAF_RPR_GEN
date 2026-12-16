@@ -1,8 +1,0 @@
--net ../input/circuit/saf/s5378_C.v
-#-fault ../input/fault/saf/s5378_C_unred.txt
--log ../output/saf/limit30/log/s5378_C.txt
--fdp ../output/saf/limit30/fdp/s5378_C.csv
--limit 30
--jobs 15
--progress on
-#-equiv ../input/equivpair/s5378_C_equivpair.txt

@@ -1,8 +1,0 @@
--net ../input/circuit/saf/s38584_C.v
-#-fault ../input/fault/saf/s38584_C_unred.txt
--log ../output/saf/limit30/log/s38584_C.txt
--fdp ../output/saf/limit30/fdp/s38584_C.csv
--limit 30
--jobs 15
-#-equiv ../input/equivpair/s38584_C_equivpair.txt
--progress on

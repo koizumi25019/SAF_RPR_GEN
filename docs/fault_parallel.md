@@ -16,7 +16,7 @@ baselineへverificationの常駐プロセス方式を移植した。
 cmake -S . -B build
 cmake --build build --parallel
 cd build
-./main_release -set ../input/script/saf/s5378_C.set
+./main_release -set ../input/script/saf/c17a.set -jobs 4
 ```
 
 範囲は1..256、既定は1（直列）。実際のワーカー数は対象故障数を上限とする。
