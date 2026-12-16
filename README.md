@@ -42,7 +42,7 @@ build/                  ビルド生成物と隔離検証の作業領域
 この場合の出力先は上限で分けず `output/{saf,tdf}/{fdp,log,cube}/` で、同じ回路を再実行すると上書きする。
 
 既存結果は内容を変えずSAF/TDF別に移動済み。過去の `cube_analysis/` も対応するモデル・条件の下に保管する。
-`output/` はGit管理対象。`build/` はGit管理外。
+`output/` はGit管理対象（テストキューブの `cube/` を除く）。`build/` はGit管理外。
 
 ## ビルド
 
