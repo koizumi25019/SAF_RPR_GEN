@@ -79,6 +79,16 @@ def check_binary(binary, output):
         check_isop(directory, 5)
     assert '0' in {r['complete'] for r in csv.DictReader((output / 'incomplete/fdp_isop.csv').open())}
 
+    # 同じ出力先で再実行しても、管理外のコピーを重複集計しない。
+    directory = output / 'saf'
+    csv_path = directory / 'fdp_isop.csv'
+    expected = csv_path.read_bytes()
+    backup = directory / 'cube/backup_cube.txt'
+    shutil.copyfile(directory / 'cube/a_sa1_cube.txt', backup)
+    result, text = run(binary, directory, '-cube', str(directory / 'cube'), '-isop')
+    assert result.returncode == 0 and 'ISOP >>' in text, text
+    assert backup.exists() and csv_path.read_bytes() == expected, text
+
     # TDF（PI 4本 + DFF 3個 = 7）。
     run(binary, output / 'tdf', '-cube', str(output / 'tdf/cube'), '-isop',
         model='-tdf', circuit=TDF_CIRCUIT)

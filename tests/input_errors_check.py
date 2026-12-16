@@ -44,6 +44,26 @@ def check_binary(binary, output):
     # 空行・空白だけの行・CRLFの空行を含む故障リストは、それらを無視して読む。
     plain = output / 'plain.faults'
     plain.write_text('c sa0\nf sa1\n')
+    original = plain.read_bytes()
+    link = output / 'linked.faults'
+    link.hardlink_to(plain)
+    for label, path in [('same', str(plain)), ('alias', f'{output}/./plain.faults'),
+                        ('hardlink', str(link))]:
+        run(binary, output / label, C17, ('-fault', str(plain), '-fdp', path),
+            success=False, message='COMMAND ERROR:')
+        assert plain.read_bytes() == original
+
+    directory = output / 'coverage'
+    run(binary, directory, C17, ('-calc_f', '10', '-calc_f_out', f'{directory}/./fdp.csv'),
+        success=False, message='COMMAND ERROR:')
+    assert not (directory / 'fdp.csv').exists()
+
+    directory = output / 'isop'
+    run(binary, directory, C17, ('-isop', '-cube', str(directory / 'cubes'),
+                                 '-log', str(directory / 'fdp_isop.csv')),
+        success=False, message='COMMAND ERROR:')
+    assert not (directory / 'fdp.csv').exists()
+
     blank = output / 'blank.faults'
     blank.write_bytes(b'c sa0\n\n   \n\t\r\n\r\nf sa1\r\n  \n')
     base = run(binary, output / 'plain', C17, ('-fault', str(plain)))
@@ -74,7 +94,17 @@ def check_binary(binary, output):
 
     # 不正なネットリストはハングせずにエラー終了する。
     text = C17.read_text()
+    loop = """module loop(a, z);
+    input a;
+    output z;
+    wire a, f, g, z;
+    INV G0 ( .A(g), .Z(f) );
+    INV G1 ( .A(f), .Z(g) );
+    AND2 G2 ( .A(g), .B(a), .Z(z) );
+endmodule
+"""
     cases = {
+        'loop': (loop, 'combinational loop at net g'),
         'truncated': (text[:text.index('OR2  G2') + 30], '途中で終わっています'),
         'unknown_gate': (text.replace('AND2 G1', 'XOR2 G1'), '未対応のゲート種別'),
         'assign': (text.replace('endmodule', 'assign x = a;\nendmodule'), 'assign'),

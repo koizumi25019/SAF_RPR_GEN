@@ -15,6 +15,8 @@
 #include "cli/options.h"
 
 
+static bool ComputeLevels(void);
+
 //*************************************************************************************************************
 //	@name		InitGlobalVars
 //	@function	全グローバル変数を初期化する
@@ -24,6 +26,7 @@ bool InitGlobalVars(
 	void
 )
 {
+	if (!ComputeLevels()) return INIT_ERROR;
 	InitGlobalVarsNLIST();
 
 	InitGlobalVarsSTACK();
@@ -37,11 +40,6 @@ bool InitGlobalVars(
 	return INIT_OKAY;
 }
 
-//*************************************************************************************************************
-//	@name		ComputeLevels
-//	@function	compute the logic level of each net
-//	@return		(void)
-//*************************************************************************************************************
 //	level(IN)=0, level(gate)=1+max(input levels)。各 net を一度だけ計算し
 //	（メモ化）、各辺を一度だけ辿るので O(V+E)。旧版は同じ緩和を n_net 回まわす O(n_net^2)。
 static int ComputeLevelOf(NLIST* net)
@@ -50,22 +48,36 @@ static int ComputeLevelOf(NLIST* net)
 	if (net->type == IN)                               // レベル0の起点（解析時にFFは存在しない）
 		return net->level = 0;
 
+	if (net->level == -2)
+	{
+		fprintf(stderr, "ERROR: combinational loop at net %s\n", net->name);
+		return -1;
+	}
+	net->level = -2;                                   // 探索中
 	int lev = 0;
 	for (int j = 0; j < net->n_in; j++)
 	{
-		int c = ComputeLevelOf(net->in[j]) + 1;
+		int c = ComputeLevelOf(net->in[j]);
+		if (c < 0) return -1;
+		c++;
 		if (c > lev) lev = c;
 	}
 	return net->level = lev;
 }
 
-static void ComputeLevels(void)
+//*************************************************************************************************************
+//	@name		ComputeLevels
+//	@function	compute the logic level of each net
+//	@return		(bool) 正常, 異常
+//*************************************************************************************************************
+static bool ComputeLevels(void)
 {
 	for (int i = 0; i < n_net; i++)
 		nl[i].level = -1;                              // -1 = 未計算
 
 	for (int i = 0; i < n_net; i++)
-		ComputeLevelOf(&nl[i]);
+		if (ComputeLevelOf(&nl[i]) < 0) return false;
+	return true;
 }
 
 static char* ExtractCircuitName(const char* path)
@@ -106,8 +118,6 @@ void InitGlobalVarsNLIST(
 		nl[i].test_sa0    = YES;          // 等価故障解析（故障リスト自動生成時）で NO にする
 		nl[i].test_sa1    = YES;
 	}
-
-	ComputeLevels();
 
 	net_name = ExtractCircuitName(opt.file.input.net);
 	return;

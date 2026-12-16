@@ -10,9 +10,9 @@ int calcHash(
 {
 	int hashval = 0;
 
-	for (size_t i = 0; i < strlen(buffer); i++)
+	for (size_t i = 0; buffer[i] != '\0'; i++)
 	{
-		hashval += buffer[i];
+		hashval += (unsigned char)buffer[i];
 	}
 
 	return hashval % MAXSIZE_HASH;

@@ -111,6 +111,7 @@ def main():
                               + (f'-cube {directory}/cubes\n' if save else '') + extra)
             result = subprocess.run([str(binary.resolve()), '-set', str(config), *cli],
                                     cwd=ROOT / 'build', env=env, capture_output=True, text=True, timeout=60)
+            assert result.returncode >= 0, (label, 'killed by signal', result.returncode, result.stderr)
             assert (result.returncode == 0) == success, (label, result.stderr, result.stdout[-1000:])
             return directory
 

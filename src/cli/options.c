@@ -12,6 +12,7 @@
 #include "fault/fault_list.h"
 #include "common/memory.h"
 #include "io/file.h"
+#include "isop/isop.h"
 
 static bool IsPathOption(const char* name)
 {
@@ -148,12 +149,6 @@ bool OPT(
 		return OPT_ERROR;
 	}
 
-    if (opt.file.output.cube &&
-        ((opt.file.output.fdp && strcmp(opt.file.output.cube, opt.file.output.fdp) == 0) ||
-         (opt.file.output.log && strcmp(opt.file.output.cube, opt.file.output.log) == 0))) {
-        fprintf(stderr, "COMMAND ERROR: -cube directory must differ from -fdp and -log files\n");
-        return OPT_ERROR;
-    }
     if (opt.isop && !opt.file.output.cube) {
         fprintf(stderr, "COMMAND ERROR: -isop requires -cube <directory>\n");
         return OPT_ERROR;
@@ -163,8 +158,34 @@ bool OPT(
         return OPT_ERROR;
     }
 	if (OPTcheckFile() != OPT_OKAY) return OPT_ERROR;
-    return FinalizeCoverageConfig(&opt.coverage, opt.file.output.fdp, opt.file.output.log,
-                                  opt.file.output.cube);
+    if (!FinalizeCoverageConfig(&opt.coverage, opt.file.output.fdp)) return OPT_ERROR;
+
+    char* isop_path = opt.isop ? OutputPath(opt.file.output.fdp) : NULL;
+    if (opt.isop && !isop_path) {
+        fprintf(stderr, "COMMAND ERROR: cannot allocate ISOP output path\n");
+        return OPT_ERROR;
+    }
+    const char* inputs[] = {opt.file.input.net, opt.file.input.fault, opt.file.input.equiv};
+    const char* outputs[] = {opt.file.output.fdp, opt.file.output.log, opt.file.output.cube,
+                             opt.coverage.output, isop_path};
+    for (size_t i = 0; i < sizeof(outputs) / sizeof(outputs[0]); i++) {
+        for (size_t j = 0; j < sizeof(inputs) / sizeof(inputs[0]); j++) {
+            if (SamePath(outputs[i], inputs[j])) {
+                fprintf(stderr, "COMMAND ERROR: output must differ from input: %s\n", outputs[i]);
+                free(isop_path);
+                return OPT_ERROR;
+            }
+        }
+        for (size_t j = 0; j < i; j++) {
+            if (SamePath(outputs[i], outputs[j])) {
+                fprintf(stderr, "COMMAND ERROR: output paths must differ: %s\n", outputs[i]);
+                free(isop_path);
+                return OPT_ERROR;
+            }
+        }
+    }
+    free(isop_path);
+    return OPT_OKAY;
 }
 
 //*************************************************************************************************************

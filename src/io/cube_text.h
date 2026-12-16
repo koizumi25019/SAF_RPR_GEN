@@ -9,6 +9,9 @@ typedef struct {
     size_t header_size;
 } CubeOutput;
 
+/** 故障別キューブの出力名を判定する。旧命名は前回の出力を削除するときだけ含める。 */
+bool IsCubeFilename(const char* name, bool include_legacy);
+
 /** 出力ディレクトリを準備し、前回の生成ファイルを取り除く。 */
 bool InitCubeOutput(CubeOutput* output, const char* directory);
 void FreeCubeOutput(CubeOutput* output);

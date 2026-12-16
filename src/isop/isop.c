@@ -5,9 +5,9 @@
 #include <string.h>
 
 #include "cudd.h"
+#include "io/cube_text.h"
 #include "isop/isop.h"
 
-#define CUBE_FILE_SUFFIX "_cube.txt"
 #define CSV_SUFFIX       "_isop"
 #define CSV_HEADER       "net_name,f_type,cube_cnt,complete,isop_cnt,cube_lit,isop_lit\n"
 
@@ -19,8 +19,7 @@ typedef struct {
 
 static int IsCubeFile(const struct dirent* entry)
 {
-    size_t length = strlen(entry->d_name), suffix = strlen(CUBE_FILE_SUFFIX);
-    return length > suffix && strcmp(entry->d_name + length - suffix, CUBE_FILE_SUFFIX) == 0;
+    return IsCubeFilename(entry->d_name, false);
 }
 
 /* 1行読み、末尾の改行を取り除く。 */
@@ -38,6 +37,10 @@ static DdNode* CubeBdd(DdManager* manager, const char* cube, int n_inputs, long*
     Cudd_Ref(product);
     for (int i = 0; i < n_inputs; i++) {
         if (cube[i] == 'X') continue;
+        if (cube[i] != '0' && cube[i] != '1') {
+            Cudd_RecursiveDeref(manager, product);
+            return NULL;
+        }
         DdNode* variable = Cudd_bddIthVar(manager, i);
         DdNode* next = Cudd_bddAnd(manager, product, cube[i] == '1' ? variable : Cudd_Not(variable));
         if (next) Cudd_Ref(next);
@@ -67,6 +70,10 @@ static DdNode* ReadFunction(DdManager* manager, FILE* fp, int n_inputs, IsopCoun
         count->cubes++;
     }
     free(line);
+    if (function && (ferror(fp) || !feof(fp))) {
+        Cudd_RecursiveDeref(manager, function);
+        return NULL;
+    }
     return function;
 }
 
@@ -131,8 +138,11 @@ static bool ProcessFile(const char* path, int n_inputs, FILE* csv, IsopCount* to
                    ReadLine(fp, &status, &status_capacity) && CountFile(fp, n_inputs, &count);
     if (success) {
         *strchr(fault, '\t') = ','; /* "信号名,故障種別" としてそのまま書く */
-        fprintf(csv, "%s,%ld,%d,%ld,%ld,%ld\n", fault, count.cubes, strcmp(status, "complete") == 0,
-                count.isop_cubes, count.cube_literals, count.isop_literals);
+        success = fprintf(csv, "%s,%ld,%d,%ld,%ld,%ld\n", fault, count.cubes,
+                          strcmp(status, "complete") == 0, count.isop_cubes,
+                          count.cube_literals, count.isop_literals) >= 0;
+    }
+    if (success) {
         total->cubes += count.cubes;
         total->isop_cubes += count.isop_cubes;
     }
@@ -143,7 +153,7 @@ static bool ProcessFile(const char* path, int n_inputs, FILE* csv, IsopCount* to
 }
 
 /* "dir/c17a.csv" -> "dir/c17a_isop.csv"（拡張子が無ければ末尾に "_isop.csv"） */
-static char* OutputPath(const char* fdp_path)
+char* OutputPath(const char* fdp_path)
 {
     const char* slash = strrchr(fdp_path, '/');
     const char* dot = strrchr(fdp_path, '.');

@@ -34,8 +34,7 @@ bool IsCoverageOption(const char* name);
 bool SetCoverageOption(CoverageConfig* config, const char* name, const char* value);
 
 /** 全オプションの読込後に呼ぶ。組合せを確認し、出力先の既定値を決める。 */
-bool FinalizeCoverageConfig(CoverageConfig* config, const char* fdp_path,
-                            const char* log_path, const char* cube_path);
+bool FinalizeCoverageConfig(CoverageConfig* config, const char* fdp_path);
 
 /** FDP CSVからF・Eを求め、結果CSVと標準出力へ書く。 */
 bool RunCoverage(const CoverageConfig* config, const char* fdp_path,

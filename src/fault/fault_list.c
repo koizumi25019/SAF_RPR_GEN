@@ -50,11 +50,16 @@ bool ReadFault(
 		buffer = (char*)allocMemory(MAXSIZE_BUFFER, sizeof(char));
 
 		/** 故障リストを作成する */
+		bool failed = false;
 		while (COMP_EOF(fgets(buffer, MAXSIZE_BUFFER, fileptr)))
 		{
 			if (!IsBlankLine(buffer))
 			{
-				if (CreateFaultList(buffer) != READ_OKAY) return READ_ERROR;
+				if (CreateFaultList(buffer) != READ_OKAY)
+				{
+					failed = true;
+					break;
+				}
 			}
 			printf("\r	Reading fault infomation progress  >> %d", readdata.fault.numinit);
 		}
@@ -62,7 +67,13 @@ bool ReadFault(
 		free(buffer);
 
 		/** 「故障ファイル」を閉じる */
+		if (ferror(fileptr))
+		{
+			fprintf(stderr, "ERROR: cannot read fault list %s\n", opt.file.input.fault);
+			failed = true;
+		}
 		fclose(fileptr);
+		if (failed) return READ_ERROR;
 	}
 	else if (opt.fault_model == FM_TDF)
 	{

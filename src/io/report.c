@@ -25,7 +25,7 @@ static void WriteReport(
 	fprintf(fp, "//                AnalyzeFaultDetectionProbability Information\n");
 	fprintf(fp, "//--------------------------------------------------------------------------------\n");
 	fprintf(fp, "//  Target Circuit                            : %s\n", net_name);
-	fprintf(fp, "//  Name of Target Fault File                 : %s\n", opt.file.input.fault);
+	fprintf(fp, "//  Name of Target Fault File                 : %s\n", opt.file.input.fault ? opt.file.input.fault : "(auto-generated)");
 	fprintf(fp, "//  Fault Model                               : %s\n",
             opt.fault_model == FM_TDF ? "TDF (LOC; capture PPO only)" : "SAF");
 	fprintf(fp, "//  Normal CNF Scope                          : on (affected-output TFI)\n");
