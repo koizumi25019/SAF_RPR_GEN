@@ -1,6 +1,7 @@
 //-------------------------------------------------------------------------------------------------------------
 //	インクルード
 //-------------------------------------------------------------------------------------------------------------
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -120,6 +121,7 @@ void CreateConsGC_AND(
 	// 節1: n+1リテラル + 0；n個の節（各2リテラル + 0）
 	int sz = (n + 2) + n * 3;
 	int* arr = (int*)malloc(sz * sizeof(int));
+	if (!arr) { fprintf(stderr, "ERROR: CreateConsGC: malloc failed\n"); exit(1); }
 	int idx = 0;
 
 	// (-x1 ∨ -x2 ∨ ... ∨ z)
@@ -151,6 +153,7 @@ void CreateConsGC_NAND(
 	int n = netptr->n_in;
 	int sz = (n + 2) + n * 3;
 	int* arr = (int*)malloc(sz * sizeof(int));
+	if (!arr) { fprintf(stderr, "ERROR: CreateConsGC: malloc failed\n"); exit(1); }
 	int idx = 0;
 
 	// (-x1 ∨ ... ∨ -xn ∨ -z)
@@ -182,6 +185,7 @@ void CreateConsGC_OR(
 	int n = netptr->n_in;
 	int sz = (n + 2) + n * 3;
 	int* arr = (int*)malloc(sz * sizeof(int));
+	if (!arr) { fprintf(stderr, "ERROR: CreateConsGC: malloc failed\n"); exit(1); }
 	int idx = 0;
 
 	// (x1 ∨ ... ∨ xn ∨ -z)
@@ -213,6 +217,7 @@ void CreateConsGC_NOR(
 	int n = netptr->n_in;
 	int sz = (n + 2) + n * 3;
 	int* arr = (int*)malloc(sz * sizeof(int));
+	if (!arr) { fprintf(stderr, "ERROR: CreateConsGC: malloc failed\n"); exit(1); }
 	int idx = 0;
 
 	// (x1 ∨ ... ∨ xn ∨ z)
@@ -252,6 +257,7 @@ void CreateConsGC_XOR(
 		-a,  b,  z, 0
 	};
 	netptr->consgc = (int*)malloc(16 * sizeof(int));
+	if (!netptr->consgc) { fprintf(stderr, "ERROR: CreateConsGC: malloc failed\n"); exit(1); }
 	memcpy(netptr->consgc, tmp, 16 * sizeof(int));
 	netptr->consgc_len = 16;
 }
@@ -276,6 +282,7 @@ void CreateConsGC_XNOR(
 		 a, -b, -z, 0
 	};
 	netptr->consgc = (int*)malloc(16 * sizeof(int));
+	if (!netptr->consgc) { fprintf(stderr, "ERROR: CreateConsGC: malloc failed\n"); exit(1); }
 	memcpy(netptr->consgc, tmp, 16 * sizeof(int));
 	netptr->consgc_len = 16;
 }

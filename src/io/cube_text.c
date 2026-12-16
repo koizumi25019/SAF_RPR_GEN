@@ -40,16 +40,22 @@ static char* CubeFilename(const FNODE* fault)
     return name;
 }
 
-static bool IsCubeFilename(const char* name)
+bool IsCubeFilename(const char* name, bool include_legacy)
 {
-    const char* suffixes[] = {
-        "_sa0_cube.txt", "_sa1_cube.txt", "_STR_cube.txt", "_STF_cube.txt",
-        "__sa0.txt", "__sa1.txt", "__STR.txt", "__STF.txt" /* 旧命名の出力も入れ替える。 */
+    static const struct {
+        const char* suffix;
+        bool legacy;
+    } suffixes[] = {
+        {"_sa0_cube.txt", false}, {"_sa1_cube.txt", false},
+        {"_STR_cube.txt", false}, {"_STF_cube.txt", false},
+        {"__sa0.txt", true}, {"__sa1.txt", true},
+        {"__STR.txt", true}, {"__STF.txt", true}
     };
     size_t length = strlen(name);
     for (size_t i = 0; i < sizeof(suffixes) / sizeof(suffixes[0]); i++) {
-        size_t suffix_size = strlen(suffixes[i]);
-        if (length > suffix_size && strcmp(name + length - suffix_size, suffixes[i]) == 0)
+        if (suffixes[i].legacy && !include_legacy) continue;
+        size_t suffix_size = strlen(suffixes[i].suffix);
+        if (length > suffix_size && strcmp(name + length - suffix_size, suffixes[i].suffix) == 0)
             return true;
     }
     return false;
@@ -111,7 +117,7 @@ static bool PrepareDirectory(const CubeOutput* output)
             fprintf(stderr, "CUBE ERROR: output directory is not empty and has no valid %s: %s\n",
                     marker_name, directory);
             success = false;
-        } else if (IsCubeFilename(name)) {
+        } else if (IsCubeFilename(name, true)) {
             char* path = JoinPath(directory, name);
             success = path && unlink(path) == 0;
             free(path);

@@ -5,9 +5,9 @@
 #include <string.h>
 
 #include "cudd.h"
+#include "io/cube_text.h"
 #include "isop/isop.h"
 
-#define CUBE_FILE_SUFFIX "_cube.txt"
 #define CSV_SUFFIX       "_isop"
 #define CSV_HEADER       "net_name,f_type,cube_cnt,complete,isop_cnt,cube_lit,isop_lit\n"
 
@@ -19,8 +19,7 @@ typedef struct {
 
 static int IsCubeFile(const struct dirent* entry)
 {
-    size_t length = strlen(entry->d_name), suffix = strlen(CUBE_FILE_SUFFIX);
-    return length > suffix && strcmp(entry->d_name + length - suffix, CUBE_FILE_SUFFIX) == 0;
+    return IsCubeFilename(entry->d_name, false);
 }
 
 /* 1行読み、末尾の改行を取り除く。 */

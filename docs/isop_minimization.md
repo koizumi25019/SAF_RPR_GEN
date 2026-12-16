@@ -245,7 +245,7 @@ ISOPに渡すのは、**列挙済みキューブの和集合 f**（その故障�
 |---|---|
 | 指定 | `-isop`（値なし、既定OFF）。`-cube <directory>` が必須で、なければ `COMMAND ERROR: -isop requires -cube` で終了する |
 | 実行時点 | 全故障のFDP計算・ログ出力が終わった後、`main.c` から `RunIsop()` を1回呼ぶ。計測時間には含めない |
-| 入力 | `-cube` のディレクトリの `*_cube.txt`（名前順に1ファイルずつ）。PI数は実行中の回路の値を使う |
+| 入力 | `-cube` のディレクトリの `*_sa0_cube.txt`、`*_sa1_cube.txt`、`*_STR_cube.txt`、`*_STF_cube.txt` のみ（名前順に1ファイルずつ）。PI数は実行中の回路の値を使う |
 | 完了・未完了 | 保存されたものをそのまま扱う。何を保存するかは既存の `-cube_include_incomplete on\|off` で決まる。CSVの `complete` 列で区別する |
 | 出力 | `-fdp` の隣の `<名前>_isop.csv`。列は `net_name,f_type,cube_cnt,complete,isop_cnt,cube_lit,isop_lit` |
 | 独立性 | `analysis.c`・共有BDDマネージャには触れない。故障ごとに専用の `DdManager` を作る。追加は `src/isop/` のみで、既存ファイルの変更は `main.c`（呼び出し1か所）と `options.[ch]`（`-isop` の解釈と `-cube` の確認）だけ |
