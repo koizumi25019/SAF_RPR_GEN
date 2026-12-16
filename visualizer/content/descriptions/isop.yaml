@@ -1,0 +1,15 @@
+- id: src/isop/isop.c::RunIsop
+  summary: 保存済みキューブを読み、ISOPによる簡約結果を出力します。
+  status: draft
+  notes:
+    - 初稿。対応するソースとdocsの記述を照合して作成。人によるレビュー待ち。
+  links:
+    - label: アーキテクチャ
+      href: docs/architecture.md
+  verified:
+    bodyHash: 40b744831c69ddaa
+    sigHash: b12197804ca838a4
+    atCommit: 1ae798bd4b3bb690dd17b908e282bcc6c578b479
+    calls:
+      - src/isop/isop.c::OutputPath
+      - src/isop/isop.c::ProcessFile

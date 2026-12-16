@@ -1,0 +1,72 @@
+- id: src/io/cube_text.c::FreeCubeOutput
+  summary: キューブ出力先の管理情報を解放します。
+  status: draft
+  notes:
+    - 初稿。対応するソースとdocsの記述を照合して作成。人によるレビュー待ち。
+  links:
+    - label: アーキテクチャ
+      href: docs/architecture.md
+  verified:
+    bodyHash: c47bae46eefd7282
+    sigHash: cd59d61a523036a8
+    atCommit: 1ae798bd4b3bb690dd17b908e282bcc6c578b479
+    calls: []
+- id: src/io/cube_text.c::InitCubeOutput
+  summary: キューブ保存ディレクトリと管理マーカーを準備します。
+  status: draft
+  notes:
+    - 初稿。対応するソースとdocsの記述を照合して作成。人によるレビュー待ち。
+  links:
+    - label: アーキテクチャ
+      href: docs/architecture.md
+  verified:
+    bodyHash: 0223e12d13fe4394
+    sigHash: 7c0d7f5c3e2ae7ee
+    atCommit: 1ae798bd4b3bb690dd17b908e282bcc6c578b479
+    calls:
+      - src/io/cube_text.c::FreeCubeOutput
+      - src/io/cube_text.c::PrepareDirectory
+      - src/io/cube_text.c::WriteCubeMetadata
+- id: src/io/fault_csv.c::WriteFaultResult
+  summary: 代表故障と等価メンバーのFDPを、定義されたCSV形式で書き出します。
+  status: draft
+  notes:
+    - 初稿。対応するソースとdocsの記述を照合して作成。人によるレビュー待ち。
+  links:
+    - label: アーキテクチャ
+      href: docs/architecture.md
+  verified:
+    bodyHash: 26df61b96b07452e
+    sigHash: 0918b428363b3d70
+    atCommit: 1ae798bd4b3bb690dd17b908e282bcc6c578b479
+    calls:
+      - src/fault/equivalence.c::GetEquivalentFaults
+      - src/fault/fault_list.h::FaultTypeName
+- id: src/io/file.c::fileOpen
+  summary: 指定モードでファイルを開き、失敗を報告します。
+  status: draft
+  notes:
+    - 初稿。対応するソースとdocsの記述を照合して作成。人によるレビュー待ち。
+  links:
+    - label: アーキテクチャ
+      href: docs/architecture.md
+  verified:
+    bodyHash: 548d16c124c6618a
+    sigHash: 28a4f49f547afc11
+    atCommit: 1ae798bd4b3bb690dd17b908e282bcc6c578b479
+    calls: []
+- id: src/io/report.c::OutLogfile
+  summary: 実経過時間・CPU時間・計算段階の時間などをログへ書き出します。
+  status: draft
+  notes:
+    - 初稿。対応するソースとdocsの記述を照合して作成。人によるレビュー待ち。
+  links:
+    - label: アーキテクチャ
+      href: docs/architecture.md
+  verified:
+    bodyHash: 270df25d279b594a
+    sigHash: 452c7e8a11d429e7
+    atCommit: 1ae798bd4b3bb690dd17b908e282bcc6c578b479
+    calls:
+      - src/io/file.c::fileOpen
+      - src/io/report.c::WriteReport

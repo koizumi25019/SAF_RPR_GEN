@@ -4,7 +4,7 @@ SAF_RPR_GEN の `src/` を、処理フロー → 機能 → ファイル → 関
 ブラウザ上でたどれる静的Webアプリ（GitHub Pages）として公開するための設計書。
 **後続の実装担当（Codex）がこの文書だけで実装を始められること**を目的とする。
 
-- 状態: 設計のみ。本体（`src/` ほか）・`baseline`・公開設定には一切触れていない。
+- 状態: P0〜P6実装済み。P7（関数内部の制御フロー解析）は今回対象外。本体・baseline・公開設定は変更していない。検証はREADME.md / REVIEW.mdを参照。
 - 作業ブランチ: `feature/code-visualizer`（`baseline` の 6433caa から分岐）
 - 本文中の表記
   - **【実測】** 本設計のために Doxygen 1.9.8 / Graphviz 2.43 を実際に走らせて確認した事実
@@ -296,8 +296,8 @@ DOT_CLEANUP             = YES
 GENERATE_TREEVIEW       = NO                     # スマホで崩れやすいため（推論）。要確認
 HTML_COLORSTYLE         = TOGGLE                 # 【未確認】1.9.8で有効か確認。不可なら AUTO_LIGHT
 QUIET                   = YES
-WARN_LOGFILE            = ../.cache/doxygen-warnings.log
-OUTPUT_DIRECTORY        = ../.cache/doxygen
+WARN_LOGFILE            = .cache/doxygen-warnings.log
+OUTPUT_DIRECTORY        = .cache/doxygen
 ```
 
 - `INPUT` は**ハードコードせず**、アナライザが `CMakeLists.txt` の `SOURCES` と `src/**/*.c` を比較し、
@@ -591,7 +591,7 @@ tags:
 ### 7.2 関数本体ハッシュ（`hash.ts`）
 
 1. `bodyStart`〜`bodyEnd` の本文を取り出す。
-2. **コメントと文字列リテラルを除去**、空白を1つに圧縮、改行を除去（整形・コメント修正では変化させない）。
+2. **コメント・空白のみ除去し、文字列・文字定数を保持**。Cのトークン列を区切り文字で結合する。リテラルやトークン境界の変更を見逃さず、整形・コメント変更で指紋を変えない。
 3. SHA-256 の先頭16桁を `bodyHash` とする。
 4. 関数の**シグネチャ**（戻り値・引数）は別ハッシュ `sigHash` とし、変更理由を区別する（`staleReasons: ["body", "signature"]`）。
 
@@ -601,12 +601,12 @@ tags:
 |---|---|---|---|
 | `ok` | ハッシュ一致、`calls` 主張が解析結果と整合 | 通常表示 | 通過 |
 | `stale` | ハッシュ不一致 | 黄の「⚠ コード変更あり・要確認」＋差分の理由。解説は**残す** | **警告**（Job Summary と PR注釈）。公開は止めない |
-| `claim-violated` | `verified.calls` にある関数を現在呼んでいない／`notCalls` にある関数を呼んでいる | 赤の「✖ 解説と呼び出し関係が不一致」 | **失敗** |
-| `orphan` | 解説のIDに対応する関数が存在しない（削除・改名） | （画面には出ない）レポートに列挙 | **失敗** |
-| `missing` | 解説のない関数 | 「解説未作成」＋ソースコメントを暫定表示 | 警告。**カバレッジ率を記録**し、下限を下回ったら失敗（下限は P2 で決定。初期は「主要フロー上の関数は100%」） |
+| `claim-violated` | `verified.calls` にある関数を現在呼んでいない／`notCalls` にある関数を呼んでいる | 赤の「✖ 解説と呼び出し関係が不一致」 | **警告・公開継続** |
+| `orphan` | 解説のIDに対応する関数が存在しない（削除・改名） | （画面には出ない）レポートに列挙 | **警告・公開継続** |
+| `missing` | 解説のない関数 | 「解説未作成」＋ソースコメントを暫定表示 | 警告。**カバレッジ率を記録**。主要フロー100%は編集品質の目標とし、公開停止条件にしない |
 | `draft` | `status: draft` | 「下書き」バッジ | 警告 |
 
-- 失敗条件を `claim-violated` / `orphan` / スキーマ違反 / 未割当関数 / 概念フロー `refs` の欠落 に限る。
+- 公開停止は解析・生成データの破損、スキーマ違反、ビルド・動作検証失敗に限る。`claim-violated` / `orphan` / 未割当 / フロー参照切れ / 主要解説の不足はレポート・UIに表示して公開を継続する。`validate:strict` は編集用の厳格検査であり、デプロイの依存条件にしない。
   `stale` で公開が止まると、`src/` の小修正のたびに公開が止まり運用できないため【推論：運用上の判断】。
 - 更新は `npm run content:accept -- <id>`。**差分（旧→新の本体）をターミナルに表示して確認を求め**、`--yes` なしでは更新しない。自動全更新コマンドは作らない。
 
@@ -615,7 +615,7 @@ tags:
 - `refs` の各IDが存在すること。
 - 概念エッジ `A → B` について、A の主要関数から B の主要関数へ静的呼び出しで**到達可能**、または**同一親関数の呼び出し順**
   （同じ親の本体内での `call` 出現行 `line` が A < B）であること。満たさなければ警告（`flow-order`）。
-  ※ 並列分岐・ループ戻りなど満たさない正当なケースがあるため、`edge.skipCheck: true` と理由の明記を許す。
+  ※ 並列分岐・ループ戻りなど満たさない正当なケースがあるため、`edge.skipCheck: "理由文字列"` を許す（空理由は拒否）。
 - 概念ノードの `refs` に含まれる関数のうち、解説が `stale` のものがあれば、そのフローを「要確認」とマークする。
 
 ### 7.5 `.archify` 図の鮮度
@@ -686,7 +686,7 @@ tags:
 
 - 既定は `prefers-color-scheme` に従い、ヘッダのトグルで **システム / ライト / ダーク** を切替、`localStorage` に保存。
 - 初回描画のちらつきを防ぐため、`index.html` の `<head>` にインラインスクリプトで `data-theme` を先に設定。
-- React Flow は `colorMode` プロップがある【未確認：v12の仕様を実装時に確認】。無ければ CSS 変数で全面上書きする。
+- 採用したReact Flow 13の公開型には`colorMode`が無いため、公式CSS変数をテーマから設定する。制御されたノード寸法変更をuseNodesStateへ反映し、初期計測が終わってから仮想化する。fitViewの数値paddingはpxなので、割合は%文字列で指定する。
 - コードのシンタックスハイライトもテーマ連動（ハイライトのトークン色を CSS 変数で定義）。
 - Doxygen HTML のダーク対応は §4.2 の `HTML_COLORSTYLE`。非対応なら「Doxygen側は既定の配色」と注記。
 
@@ -720,7 +720,7 @@ tags:
 | 領域 | 採用 | 理由・備考 |
 |---|---|---|
 | 解析 | Doxygen（XML/HTML）、Graphviz | 要件。CI は `apt-get install doxygen graphviz`（ubuntu-24.04 で 1.9.8 / 2.42 系を確認【実測：dry-run】） |
-| 言語 | TypeScript（Node 22 LTS 系）、アナライザも TS | 型をUIと共有。リポジトリには Python もあるが（`tests/*.py`）、型共有を優先。XMLは `fast-xml-parser`【未確認】等 |
+| 言語 | TypeScript（Node 24 LTS 系）、アナライザも TS | 型をUIと共有。リポジトリには Python もあるが（`tests/*.py`）、型共有を優先。XMLは `fast-xml-parser`【未確認】等 |
 | UI | React、`@xyflow/react`、Vite | 要件 |
 | レイアウト | `@dagrejs/dagre`【未確認：パッケージ名と保守状況は実装時に確認】 | 軽量でクライアント再配置に向く。代替: `elkjs`（高品質だが大きい）、Graphviz をビルド時に使う静的配置（展開・折りたたみに不向き） |
 | ハイライト | `highlight.js`（core + C のみ）を**遅延読み込み**、または軽量な自前トークナイザ【推論】 | 初期JSを増やさない。Shiki は高品質だが重い |
@@ -907,7 +907,7 @@ Playwright の `install --with-deps` は時間を要するため、実測して�
 視覚スナップショットは**参考情報**（失敗させない）。実機の目視確認は PR に記録する。
 
 ### 12.5 変更範囲ガード（`scripts/check-scope.mjs`）
-PR/push で `git diff --name-only <base>...HEAD` を取り、**許可パス以外が含まれたら失敗**:
+可視化専用PRおよび実装作業で `git diff --name-only <base>...HEAD` を取り、**許可パス以外が含まれたら失敗**:
 許可 = `visualizer/**` と `.github/workflows/visualizer.yml`。ビルド後は `git status --porcelain` が空であること
 （Doxygen が `src/` に何も書いていないことの確認）。
 
@@ -955,3 +955,51 @@ PR/push で `git diff --name-only <base>...HEAD` を取り、**許可パス以�
 | 日付 | 内容 |
 |---|---|
 | 2026-12-16 | 初版（設計のみ。実装・マージ・公開なし） |
+
+
+## 16. 実装前レビュー（2026-12-16）
+
+設計コミット1ae798b全体、src/とCMake・CLAUDE.md・docs/architecture.md・既存archifyを確認。
+Doxygen→静的JSON→React Flowの構成、概念と解析事実の分離、SHA固定リンク、ソース別配信を採用する。
+以下は初版に優先する訂正。実装詳細・実測・制限はREADMEとREVIEW.mdに記録する。
+
+1. 指紋から文字列を落とすと、出力形式やソルバオプションの変更を検知できない。文字列・文字定数を保持し、コメントと空白のみ無視する。sigHashも実際に保存する。
+2. 編集上の不整合は全て警告。古い解説は下書き/要確認と明示し、孤立解説はレポートへ、欠落した参照は移動不可にする。未分類のコードには未分類機能を生成する。厳格編集検査は通常の公開処理から分離する。
+3. baselineのpushで研究コードが変わるのは正常。許可パスのガードをbaseline全体へ適用しない。可視化専用PRに適用し、別途ビルド前後のtracked/untracked差分を調べる。
+4. Doxyfileの出力パスはDoxyfile自身ではなく実行cwdから解決されるため、.cacheをvisualizer直下に修正。ENABLE_PREPROCESSING=YES、MACRO_EXPANSION=NO、SEARCH_INCLUDES=NOを明記。完全なC意味解析ではない。
+5. 名前だけで宣言を統合しない。Doxygenのbodyfile・bodystartが指す定義で統合し、同名staticを別IDに保つ。間接呼び出し候補は同じ翻訳単位の同じテーブルへの代入のみから取得し、確定辺へ昇格させない。
+6. 概念辺の順序照合は到達性/字句上の行順の健全性検査に限り、実行順の証明にはしない。ループ・IPCにはskipCheckの理由を必須にする。
+7. 生成物とYAMLは共有Zodスキーマで検証する（AJVとの二重定義を避ける）。検索は320関数規模の正規化済み索引の部分一致・前方優先で十分なため、日本語2-gram索引とzustandは導入しない。
+8. Nodeは環境と現行Vite/Vitestの対応から24 LTS、React 19とReact Flow 13を採用。依存はlockfileに固定する。
+9. Doxygen SVG版は21 MiB、警告48行。320関数・内部442辺・自己再帰2（ComputeLevelOf / que2_qsort）が設計実測と一致。外部・間接候補の追加辺は内部442辺と分けて計数する。
+
+### 一次資料の確認
+
+公式文書のソースを直接取得して確認した（一般サイトへの通信は環境の制限あり）。
+
+- [Doxygen 1.9.8設定定義](https://github.com/doxygen/doxygen/blob/Release_1_9_8/src/config.xml): HTML_COLORSTYLE=TOGGLE対応、XML_PROGRAMLISTING、プリプロセッサの各設定。生成compound.xsdとXMLも実物を確認。
+- [React Flow公式package](https://github.com/xyflow/xyflow/blob/main/packages/react/package.json)と[props](https://github.com/xyflow/xyflow/blob/main/packages/react/src/types/component-props.ts): @xyflow/react、React>=18、fitView、アクセシビリティ設定。採用版の公開型も実装時に検査。
+- [Dagre公式](https://github.com/dagrejs/dagre): @dagrejs/dagreが保守対象、MIT。
+- [Vite静的配信](https://github.com/vitejs/vite/blob/main/docs/guide/static-deploy.md): リポジトリ配下のbaseとPages Actions配信。
+- [upload-pages-artifact](https://github.com/actions/upload-pages-artifact)、[deploy-pages](https://github.com/actions/deploy-pages): READMEの初版例はv3/v4だが、公式releases APIとリリースのaction.ymlを追加確認し、採用はupload-pages-artifact v5.0.0 / deploy-pages v5.0.1。Pages artifactとOIDC権限、build依存を確認。baselineかつpushイベントのときだけ公開する。
+- [GitHub Pages制限](https://github.com/github/docs/blob/main/content/pages/getting-started-with-github-pages/github-pages-limits.md): サイト1GB・デプロイ10分、Actionsカスタムワークフローは毎時10build制限の対象外。
+- [fast-xml-parser公式](https://github.com/NaturalIntelligence/fast-xml-parser)、[yaml公式](https://github.com/eemeli/yaml): 属性保持・XMLパースとYAML Document編集API。実際の公開APIで検証。
+- パッケージの公式配布metadata/LICENSE: React / React Flow / Dagre / fast-xml-parser / ZodはMIT、yamlはISC、highlight.jsはBSD-3-Clause。有料API/CDN/外部サーバは使用しない。
+
+| 日付 | 変更 |
+|---|---|
+| 2026-12-16 | 上記レビューでハッシュ・公開可否・範囲ガード・Doxygenパス・現行依存・解析の制限を修正。P7は今回対象外。 |
+
+
+### 実装後の追記（2026-12-16）
+
+- 共有スキーマをZod、React 19.3 / React Flow 13.1 / Vite 8.4 / Dagre 3.1に固定。公式公開ソース/型を確認し、useNodesState・fitViewの%padding・CSSテーマを採用。
+- Doxygenのtype要素のmixed contentは順序保持が必要。const付き構造体型が崩れないパースとテストを追加。
+- 初期UIは概念図2列の読み順、静的図はDagre、スマホは縦方向。最大150件で範囲を絞る運用とし、上限突破の確認ダイアログは不要にした。キーボード/小画面では同じ対象の一覧を利用できる。
+- 描画/解析は小さな責務単位に集約し、§3の提案ファイルを全て個別に作ることはしない。コマンド・機能・共有型・生成物は維持。
+- デプロイ条件はworkflow内でpushイベントかつbaselineを明示。手動実行も非公開。srcだけでなくdocs/CMake/archifyの変更もビルド対象。
+- 警告の通常公開継続・strictの分離・専用PRのみ範囲ガードという§16の訂正が、§10の初版ワークフロー例に優先する。実際のworkflowを正本とする。
+- 約15.8 MiBの配信成果物、初期JS gzip約177 KiB。21単体テスト・18 E2E、PC/スマホ幅ライト/ダークのaxe critical/serious 0。実機/実回線の確認は未実施。詳細はREVIEW.md。
+
+- 公式GitHub Releasesと各tagのaction.ymlを確認し、checkout v7.0.1 / setup-node v7.2.0 / upload-artifact v7.0.2へ更新（Node 24ランタイム）。Pagesのv5はhidden filesの入力を明示し、.nojekyllを保持。
+- 利用端末の補足に合わせ、Playwright公式iPhone 17e定義（viewport 390×651）とMacBook Neo向け想定1204×650 / DPR 2を追加。高さいっぱいのPC画面では2列、低いノートPC画面では3列へ概念図を切り替える。CIに両端末相当のWebKitも追加。実機確認と、通信制限によりローカルWebKit取得ができない点はREVIEW.mdに記載。

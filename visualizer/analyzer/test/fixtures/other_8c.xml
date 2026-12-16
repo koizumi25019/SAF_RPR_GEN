@@ -1,0 +1,49 @@
+<?xml version='1.0' encoding='UTF-8' standalone='no'?>
+<doxygen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="compound.xsd" version="1.9.8" xml:lang="en-US">
+  <compounddef id="other_8c" kind="file" language="C++">
+    <compoundname>other.c</compoundname>
+    <sectiondef kind="func">
+      <memberdef kind="function" id="other_8c_1a79991f4a5abea4f0c2c33e641853e7d5" prot="public" static="yes" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type>int</type>
+        <definition>static int local</definition>
+        <argsstring>(int value)</argsstring>
+        <name>local</name>
+        <param>
+          <type>int</type>
+          <declname>value</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="src/other.c" line="1" column="12" bodyfile="src/other.c" bodystart="1" bodyend="1"/>
+        <referencedby refid="other_8c_1ab578245880170472c2866556f2176063" compoundref="other_8c" startline="2" endline="2">other</referencedby>
+      </memberdef>
+      <memberdef kind="function" id="other_8c_1ab578245880170472c2866556f2176063" prot="public" static="no" const="no" explicit="no" inline="no" virt="non-virtual">
+        <type>int</type>
+        <definition>int other</definition>
+        <argsstring>(int n)</argsstring>
+        <name>other</name>
+        <param>
+          <type>int</type>
+          <declname>n</declname>
+        </param>
+        <briefdescription>
+        </briefdescription>
+        <detaileddescription>
+        </detaileddescription>
+        <inbodydescription>
+        </inbodydescription>
+        <location file="src/other.c" line="2" column="5" bodyfile="src/other.c" bodystart="2" bodyend="2"/>
+        <references refid="other_8c_1a79991f4a5abea4f0c2c33e641853e7d5" compoundref="other_8c" startline="1" endline="1">local</references>
+      </memberdef>
+    </sectiondef>
+    <briefdescription>
+    </briefdescription>
+    <detaileddescription>
+    </detaileddescription>
+    <location file="src/other.c"/>
+  </compounddef>
+</doxygen>

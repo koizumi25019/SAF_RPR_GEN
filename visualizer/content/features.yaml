@@ -1,0 +1,61 @@
+features:
+  - id: cli
+    label: 設定・CLI
+    summary: 起動引数を読み、故障モデルに応じて全体の計算を開始します。
+    color: '#52738c'
+    match: [{path: src/main.c}, {path: src/cli/**}]
+  - id: netlist
+    label: 回路・ネットリスト
+    summary: ゲートと信号の接続を読み込み、TDFではLOC方式の2時刻展開を行います。
+    color: '#517d78'
+    match: [{path: src/netlist/**}]
+  - id: fault
+    label: 故障・等価・対象選択
+    summary: 故障を読み込み、等価グループと計算する順序を準備します。
+    color: '#8e7257'
+    match: [{path: src/fault/**}]
+  - id: cnf
+    label: CNF・SAT入力
+    summary: 正常回路・故障回路・検出条件を節にし、CaDiCaLに渡します。
+    color: '#6768a0'
+    match: [{path: src/fdp/cnf/**}]
+  - id: xid
+    label: ドントケア識別・XID
+    summary: SATモデルから検出に必要な入力を残し、不要な入力をXに広げます。
+    color: '#347e78'
+    match: [{path: src/fdp/xid/**}]
+  - id: bdd
+    label: BDD・確率計算
+    summary: キューブの和集合をBDDにし、全入力パターンに対する確率を求めます。
+    color: '#7e6395'
+    match: [{path: src/fdp/bdd/**}]
+  - id: fdp
+    label: FDP計算・実行制御
+    summary: 直列・並列で同じ1故障パイプラインを動かし、計算資源と結果を管理します。
+    color: '#42768f'
+    match: [{path: src/fdp/**}]
+  - id: io
+    label: 入出力・共通処理
+    summary: CSV・キューブ・ログを書き出し、ファイルとメモリを扱います。
+    color: '#6b7971'
+    match: [{path: src/io/**}, {path: src/common/**}]
+  - id: coverage
+    label: 故障検出率・calc F
+    summary: 書き出したFDP CSVから、テスト数に対する故障検出率を計算します。
+    color: '#917057'
+    match: [{path: src/coverage/**}]
+  - id: isop
+    label: ISOP・キューブ簡約
+    summary: 保存されたキューブ集合を読み込み、ISOPによる簡約を行います。
+    color: '#7f7384'
+    match: [{path: src/isop/**}]
+tags:
+  - id: TDF
+    label: 遷移故障・LOC
+    match: [{path: src/netlist/expand_tdf.c}, {fn: 'src/main.c::PrepareCircuitForFaultModel'}]
+  - id: SAT
+    label: SAT列挙
+    match: [{fn: 'src/fdp/analysis.c::AnalyzeOneFault'}, {path: src/fdp/cnf/**}]
+  - id: SAF
+    label: 縮退故障の励起
+    match: [{fn: 'src/fdp/cnf/detection_circuit.c::CreateConsDC_FE'}]

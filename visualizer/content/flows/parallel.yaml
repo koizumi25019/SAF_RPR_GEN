@@ -1,0 +1,36 @@
+id: parallel
+title: 故障単位の並列実行
+scope: feature
+notes: docs/fault_parallel.md と既存.archify図を参照。FaultTask・FaultFinish経由の呼び出しは静的な直接呼び出しとは区別します。既存の詳細シーケンス図は行番号が古い参考資料です。
+nodes:
+  - id: dispatch
+    label: 実行方法を選ぶ
+    summary: jobs > 1ならFaultPoolRun、それ以外は直列ループへ。
+    refs: ['src/fdp/analysis.c::AnalyzeIndependentFaults']
+    drillTo: {type: feature, id: fdp}
+    kind: decision
+  - id: parent
+    label: 親がワーカーを起動
+    summary: socketpairとforkで常駐プロセスを作り、故障番号を配る。
+    refs: ['src/fdp/worker_pool.c::FaultPoolRun', 'src/fdp/worker_pool.c::start_worker']
+    drillTo: {type: file, id: src/fdp/worker_pool.c}
+  - id: child
+    label: 子が1故障を計算
+    summary: 各子の独立したソルバ・BDD・XID領域で、共通のパイプラインを実行。
+    refs: ['src/fdp/worker_pool.c::worker_loop', 'src/fdp/analysis.c::AnalyzeOneFault']
+    drillTo: {type: flow, id: pipeline-one-fault}
+  - id: collect
+    label: 返信を集めて順序を保つ
+    summary: 完了順と出力順を分離し、CSVとキューブの実ファイルは親だけが書く。
+    refs: ['src/fdp/worker_pool.c::collect_fault_results', 'src/fdp/worker_pool.c::write_ready_results']
+    drillTo: {type: function, id: 'src/fdp/worker_pool.c::write_ready_results'}
+  - id: reap
+    label: 全ワーカーを回収
+    summary: 正常時は終了要求、異常時は終了させ、すべてwaitpidで回収する。
+    refs: ['src/fdp/worker_pool.c::wait_for_workers']
+    drillTo: {type: function, id: 'src/fdp/worker_pool.c::wait_for_workers'}
+edges:
+  - {from: dispatch, to: parent, label: jobs > 1}
+  - {from: parent, to: child}
+  - {from: child, to: collect, skipCheck: '子から親へのプロセス間通信。関数呼び出しではない。'}
+  - {from: collect, to: reap}

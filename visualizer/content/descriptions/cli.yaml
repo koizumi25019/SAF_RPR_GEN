@@ -1,0 +1,58 @@
+- id: src/cli/options.c::OPT
+  summary: オプションの既定値、CLI・設定ファイルの読込、必須指定の確認を進めます。
+  status: draft
+  notes:
+    - 初稿。対応するソースとdocsの記述を照合して作成。人によるレビュー待ち。
+  links:
+    - label: アーキテクチャ
+      href: docs/architecture.md
+  verified:
+    bodyHash: 0fb940f1e02d361c
+    sigHash: 7ba6bdf8f4d476a3
+    atCommit: 1ae798bd4b3bb690dd17b908e282bcc6c578b479
+    calls:
+      - src/cli/options.c::OPTcheckFile
+      - src/cli/options.c::OPTinit
+      - src/cli/options.c::OPTset
+      - src/coverage/coverage_options.c::FinalizeCoverageConfig
+      - src/io/file.c::SamePath
+      - src/isop/isop.c::OutputPath
+- id: src/main.c::PrepareCircuitForFaultModel
+  summary: SAFでFFを拒否し、TDFでは対応DFFをLOC方式で2時刻に展開します。
+  status: draft
+  notes:
+    - 初稿。対応するソースとdocsの記述を照合して作成。人によるレビュー待ち。
+  links:
+    - label: アーキテクチャ
+      href: docs/architecture.md
+  verified:
+    bodyHash: 1f5212d2ca12edc0
+    sigHash: 0a3e913d1dc29173
+    atCommit: 1ae798bd4b3bb690dd17b908e282bcc6c578b479
+    calls:
+      - src/netlist/expand_tdf.c::expand_tdf_netlist
+- id: src/main.c::main
+  summary: CLI設定・回路読込からFDP計算を実行し、ログと任意の後処理をまとめます。
+  detail: 起動後はOPT → read_nl → PrepareCircuitForFaultModel →
+    AnalyzeFaultDensityの順に進みます。FDP計算後、ログを出力し、指定があればcalc
+    FとISOPを実行します。SAFとTDFは同じ解析パイプラインを利用します。
+  status: draft
+  notes:
+    - 初稿。対応するソースとdocsの記述を照合して作成。人によるレビュー待ち。
+  links:
+    - label: アーキテクチャ
+      href: docs/architecture.md
+  verified:
+    bodyHash: a17bd031d30a4e94
+    sigHash: 74cf8196f5533441
+    atCommit: 1ae798bd4b3bb690dd17b908e282bcc6c578b479
+    calls:
+      - src/cli/options.c::OPT
+      - src/coverage/coverage.c::RunCoverage
+      - src/fdp/analysis.c::AnalyzeFaultDensity
+      - src/fdp/worker_pool.c::FaultPoolChildCPU
+      - src/io/report.c::OutLogfile
+      - src/isop/isop.c::RunIsop
+      - src/main.c::PrepareCircuitForFaultModel
+      - src/netlist/netlist.c::free_netlist
+      - src/netlist/netlist.c::read_nl
