@@ -1,0 +1,26 @@
+//--------------------------------------------------------------------------------
+//                AnalyzeFaultDetectionProbability Information
+//--------------------------------------------------------------------------------
+//  Target Circuit                            : s13207_C
+//  Name of Target Fault File                 : (null)
+//  Fault Model                               : SAF
+//  Normal CNF Scope                          : on (affected-output TFI)
+//  Essential Assignment                      : on
+//  CaDiCaL Options                           : factor=0 luckylate=0
+//  Number of Target Faults                   : 8029
+//  Number of Equivalent Faults               : 18177
+//  External Equivalence File                 : ../input/equivpair/s13207_C_equivpair.txt
+//  External Equivalence Pairs                : 2043
+//  Targets Before External Equivalence       : 9663
+//  Targets After External Equivalence        : 8029
+//  Number of Output Faults                   : 26206
+//  Don't-care Method                         : XID
+//  Fault Workers                             : 15
+//  CPU Accounting                            : parent + all worker processes
+//  Time                                      : 8.401 sec
+//  CPU Time                                  : 134.361 sec
+//  CPU Time (CaDiCaL)                        : 74.217 sec
+//  CPU Time (BDD)                            : 21.361 sec
+//  CPU Time (Don't care)                     : 27.224 sec
+//  CPU Time (Read Fault)                     : 0.010 sec
+//--------------------------------------------------------------------------------

@@ -1,0 +1,26 @@
+//--------------------------------------------------------------------------------
+//                AnalyzeFaultDetectionProbability Information
+//--------------------------------------------------------------------------------
+//  Target Circuit                            : s38417_C
+//  Name of Target Fault File                 : (null)
+//  Fault Model                               : SAF
+//  Normal CNF Scope                          : on (affected-output TFI)
+//  Essential Assignment                      : on
+//  CaDiCaL Options                           : factor=0 luckylate=0
+//  Number of Target Faults                   : 28191
+//  Number of Equivalent Faults               : 48051
+//  External Equivalence File                 : ../input/equivpair/s38417_C_equivpair.txt
+//  External Equivalence Pairs                : 3361
+//  Targets Before External Equivalence       : 30744
+//  Targets After External Equivalence        : 28191
+//  Number of Output Faults                   : 76242
+//  Don't-care Method                         : XID
+//  Fault Workers                             : 15
+//  CPU Accounting                            : parent + all worker processes
+//  Time                                      : 432.359 sec
+//  CPU Time                                  : 6858.143 sec
+//  CPU Time (CaDiCaL)                        : 2690.881 sec
+//  CPU Time (BDD)                            : 2946.845 sec
+//  CPU Time (Don't care)                     : 985.529 sec
+//  CPU Time (Read Fault)                     : 0.067 sec
+//--------------------------------------------------------------------------------

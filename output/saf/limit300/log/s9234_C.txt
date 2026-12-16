@@ -1,0 +1,26 @@
+//--------------------------------------------------------------------------------
+//                AnalyzeFaultDetectionProbability Information
+//--------------------------------------------------------------------------------
+//  Target Circuit                            : s9234_C
+//  Name of Target Fault File                 : (null)
+//  Fault Model                               : SAF
+//  Normal CNF Scope                          : on (affected-output TFI)
+//  Essential Assignment                      : on
+//  CaDiCaL Options                           : factor=0 luckylate=0
+//  Number of Target Faults                   : 5927
+//  Number of Equivalent Faults               : 12541
+//  External Equivalence File                 : ../input/equivpair/s9234_C_equivpair.txt
+//  External Equivalence Pairs                : 1229
+//  Targets Before External Equivalence       : 6927
+//  Targets After External Equivalence        : 5927
+//  Number of Output Faults                   : 18468
+//  Don't-care Method                         : XID
+//  Fault Workers                             : 15
+//  CPU Accounting                            : parent + all worker processes
+//  Time                                      : 16.117 sec
+//  CPU Time                                  : 264.972 sec
+//  CPU Time (CaDiCaL)                        : 160.304 sec
+//  CPU Time (BDD)                            : 47.921 sec
+//  CPU Time (Don't care)                     : 45.111 sec
+//  CPU Time (Read Fault)                     : 0.006 sec
+//--------------------------------------------------------------------------------

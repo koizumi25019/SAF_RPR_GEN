@@ -1,0 +1,26 @@
+//--------------------------------------------------------------------------------
+//                AnalyzeFaultDetectionProbability Information
+//--------------------------------------------------------------------------------
+//  Target Circuit                            : s5378_C
+//  Name of Target Fault File                 : (null)
+//  Fault Model                               : SAF
+//  Normal CNF Scope                          : on (affected-output TFI)
+//  Essential Assignment                      : on
+//  CaDiCaL Options                           : factor=0 luckylate=0
+//  Number of Target Faults                   : 4174
+//  Number of Equivalent Faults               : 6364
+//  External Equivalence File                 : ../input/equivpair/s5378_C_equivpair.txt
+//  External Equivalence Pairs                : 523
+//  Targets Before External Equivalence       : 4551
+//  Targets After External Equivalence        : 4174
+//  Number of Output Faults                   : 10538
+//  Don't-care Method                         : XID
+//  Fault Workers                             : 15
+//  CPU Accounting                            : parent + all worker processes
+//  Time                                      : 5.931 sec
+//  CPU Time                                  : 94.338 sec
+//  CPU Time (CaDiCaL)                        : 52.664 sec
+//  CPU Time (BDD)                            : 22.592 sec
+//  CPU Time (Don't care)                     : 14.686 sec
+//  CPU Time (Read Fault)                     : 0.003 sec
+//--------------------------------------------------------------------------------

@@ -1,0 +1,26 @@
+//--------------------------------------------------------------------------------
+//                AnalyzeFaultDetectionProbability Information
+//--------------------------------------------------------------------------------
+//  Target Circuit                            : s35932_C
+//  Name of Target Fault File                 : (null)
+//  Fault Model                               : SAF
+//  Normal CNF Scope                          : on (affected-output TFI)
+//  Essential Assignment                      : on
+//  CaDiCaL Options                           : factor=0 luckylate=0
+//  Number of Target Faults                   : 28596
+//  Number of Equivalent Faults               : 42052
+//  External Equivalence File                 : ../input/equivpair/s35932_C_equivpair.txt
+//  External Equivalence Pairs                : 12893
+//  Targets Before External Equivalence       : 38518
+//  Targets After External Equivalence        : 28596
+//  Number of Output Faults                   : 70648
+//  Don't-care Method                         : XID
+//  Fault Workers                             : 15
+//  CPU Accounting                            : parent + all worker processes
+//  Time                                      : 32.610 sec
+//  CPU Time                                  : 495.109 sec
+//  CPU Time (CaDiCaL)                        : 145.877 sec
+//  CPU Time (BDD)                            : 122.974 sec
+//  CPU Time (Don't care)                     : 73.805 sec
+//  CPU Time (Read Fault)                     : 0.076 sec
+//--------------------------------------------------------------------------------

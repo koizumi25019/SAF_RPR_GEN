@@ -1,0 +1,26 @@
+//--------------------------------------------------------------------------------
+//                AnalyzeFaultDetectionProbability Information
+//--------------------------------------------------------------------------------
+//  Target Circuit                            : s15850_C
+//  Name of Target Fault File                 : (null)
+//  Fault Model                               : SAF
+//  Normal CNF Scope                          : on (affected-output TFI)
+//  Essential Assignment                      : on
+//  CaDiCaL Options                           : factor=0 luckylate=0
+//  Number of Target Faults                   : 9803
+//  Number of Equivalent Faults               : 21863
+//  External Equivalence File                 : ../input/equivpair/s15850_C_equivpair.txt
+//  External Equivalence Pairs                : 2789
+//  Targets Before External Equivalence       : 11697
+//  Targets After External Equivalence        : 9803
+//  Number of Output Faults                   : 31666
+//  Don't-care Method                         : XID
+//  Fault Workers                             : 15
+//  CPU Accounting                            : parent + all worker processes
+//  Time                                      : 30.468 sec
+//  CPU Time                                  : 502.133 sec
+//  CPU Time (CaDiCaL)                        : 262.069 sec
+//  CPU Time (BDD)                            : 127.261 sec
+//  CPU Time (Don't care)                     : 83.488 sec
+//  CPU Time (Read Fault)                     : 0.014 sec
+//--------------------------------------------------------------------------------
