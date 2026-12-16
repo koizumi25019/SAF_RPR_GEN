@@ -31,8 +31,8 @@ F = (1/Nf) * Σ P(fi)      E = (1/Nd) * Σ P(fi)
 ## 使い方
 
 ```bash
-./main_release -set ../input/script/saf/c17a.set -calc_f 100,1000,10000
-./main_release -set ../input/script/saf/c17a.set -calc_f 100,1000 -calc_f_nr on -calc_f_out ../output/saf/full/c17a_F.csv
+./main_release -set ../input/config/saf/c17a.set -calc_f 100,1000,10000
+./main_release -set ../input/config/saf/c17a.set -calc_f 100,1000 -calc_f_nr on -calc_f_out ../output/saf/full/c17a_F.csv
 ```
 
 | 項目 | 内容 |

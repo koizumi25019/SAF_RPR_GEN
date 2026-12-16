@@ -32,7 +32,7 @@ def main():
     args = parser.parse_args()
     binary = args.binary.resolve()
     # common.set は {circuit} を含むひな形なので、下の実行で確認する。
-    configs = [p for p in (ROOT / 'input/script').rglob('*.set') if p.name != 'common.set']
+    configs = [p for p in (ROOT / 'input/config').rglob('*.set') if p.name != 'common.set']
     assert configs
     for config in configs:
         model = config.parent.name
@@ -57,7 +57,7 @@ def main():
         (root / 'input').mkdir()
         for kind in ('circuit', 'fault'):
             (root / 'input' / kind).symlink_to(ROOT / 'input' / kind, target_is_directory=True)
-        shutil.copytree(ROOT / 'input/script', root / 'input/script')
+        shutil.copytree(ROOT / 'input/config', root / 'input/config')
         env = dict(os.environ, NO_DISCORD='1')
 
         def run(script, *arguments, status=0):
@@ -74,7 +74,7 @@ def main():
         run('run.sh', 'saf', 'c17a.set')
         assert projection(root / 'output/saf/full/fdp/c17a.csv') == projection(
             ROOT / 'tests/expected/saf/c17a_result.csv')
-        config = root / 'input/script/saf/c17a.set'
+        config = root / 'input/config/saf/c17a.set'
         with config.open('a') as stream:
             stream.write('\n-cube ../output/saf/full/cube/c17a\n')
         run('run.sh', 'saf', 'c17a')
@@ -84,7 +84,7 @@ def main():
         for name in ('fdp/s27', 'full/fdp/s27_tdf_list', 'full/fdp/s208_tdf_list'):
             assert (root / f'output/tdf/{name}.csv').stat().st_size > 0
         run('run.sh', 'saf', 'missing', 'c17a', status=1)
-        bad = root / 'input/script/saf/bad.set'
+        bad = root / 'input/config/saf/bad.set'
         bad.write_text('-net ../input/circuit/saf/missing.v\n'
                        '-fdp ../output/saf/full/fdp/bad.csv\n'
                        '-log ../output/saf/full/log/bad.txt\n')
@@ -94,7 +94,7 @@ def main():
 
         # 個別の .set が無い回路は common.set から作る（equiv が無ければ外す）。
         (root / 'input/equivpair').mkdir()
-        (root / 'input/script/saf/c17a.set').unlink()
+        (root / 'input/config/saf/c17a.set').unlink()
         run('run.sh', 'saf', 'c17a')
         assert '-equiv' not in options(root / 'output/saf/log/c17a.set')
         assert projection(root / 'output/saf/fdp/c17a.csv') == projection(

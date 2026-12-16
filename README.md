@@ -9,7 +9,7 @@ SATでテストキューブを生成し、XIDでドントケアを識別し、BD
 input/
   circuit/{saf,tdf}/     回路ネットリスト (.v)
   fault/{saf,tdf}/       故障リスト (.txt)
-  script/{saf,tdf}/      実行設定 (.set)
+  config/{saf,tdf}/      実行設定 (.set)
 output/
   saf/<条件>/{fdp,log,cube}/  SAFの実行結果（cubeは任意）
   tdf/<条件>/{fdp,log,cube}/  TDFの実行結果（cubeは任意）
@@ -36,7 +36,7 @@ build/                  ビルド生成物と隔離検証の作業領域
 
 `<条件>` は `.set` に指定した列挙上限に合わせ、`full`（無制限）、`limit30`などとする。
 出力先は `.set` の `-fdp`・`-log` で明示する。`-limit`だけを変えても出力先は自動変更されない。
-個別の `.set` が無い回路は、`input/script/{saf,tdf}/common.set` の `{circuit}` を指定した名前に置き換えて実行する
+個別の `.set` が無い回路は、`input/config/{saf,tdf}/common.set` の `{circuit}` を指定した名前に置き換えて実行する
 （`./scripts/run.sh saf s5378_C`）。`-equiv`・`-fault` は指すファイルが無ければ外す。
 実際に使った設定は `-log` の横に `<回路名>.set` として残る。
 この場合の出力先は上限で分けず `output/{saf,tdf}/{fdp,log,cube}/` で、同じ回路を再実行すると上書きする。
@@ -67,7 +67,7 @@ cmake --build build --parallel
 ./scripts/run.sh tdf s27_tdf_list s208_tdf_list
 ```
 
-設定名は `input/script/<モデル>/` 内のファイル名（`.set`は省略可能）か、回路名（`common.set`を使う）を指定する。
+設定名は `input/config/<モデル>/` 内のファイル名（`.set`は省略可能）か、回路名（`common.set`を使う）を指定する。
 TDFは `s27` のように `_tdf` を省略して指定できる。
 複数設定では失敗しても残りを続行し、1件でも失敗すれば非ゼロで終了する。
 
@@ -85,7 +85,7 @@ TDFは `s27` のように `_tdf` を省略して指定できる。
 
 ```bash
 mkdir -p output/saf/full/{fdp,log}
-(cd build && ./main_release -set ../input/script/saf/c17a.set)
+(cd build && ./main_release -set ../input/config/saf/c17a.set)
 ```
 
 **`.set`内の相対パスは、設定ファイルの位置ではなく実行時の作業ディレクトリを基準にする。**
@@ -119,7 +119,7 @@ CLIと`.set`の両方で`-progress on|off`を指定でき、読み込み順で�
 進捗表示を止める例（`build/`から実行）：
 
 ```bash
-./main_release -set ../input/script/saf/c17a.set -progress off
+./main_release -set ../input/config/saf/c17a.set -progress off
 ```
 
 `.set`へ書く場合は次の行を追加する。

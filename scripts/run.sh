@@ -69,10 +69,10 @@ for requested in "$@"; do
             *) name="${name}_tdf" ;;
         esac
     fi
-    setfile="../input/script/$model/$name.set"
+    setfile="../input/config/$model/$name.set"
     echo "===== [$index/$total] $model/$name 開始 $(date '+%T') ====="
     if [ ! -f "$setfile" ]; then
-        template="../input/script/$model/common.set"
+        template="../input/config/$model/common.set"
         if [ ! -f "$template" ]; then
             echo "$setfile が見つからない" >&2
             failed+=("$name (no .set)")

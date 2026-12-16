@@ -9,8 +9,8 @@ CLIと `.set` の両方で `-tdf` / `-saf` を指定できる。省略時はSAF�
 引数と `.set` は読み込み順に反映し、後に現れた指定を使う。
 
 回路は `input/circuit/saf/` に組合せ回路（SAF用）、`input/circuit/tdf/` にDFF入り順序回路（TDF用）を置く。
-故障リストも `input/fault/{saf,tdf}/`、実行設定も `input/script/{saf,tdf}/` に分ける。
-以下のTDF用設定は `input/script/tdf/`、同梱TDF故障リストは `input/fault/tdf/` にある。
+故障リストも `input/fault/{saf,tdf}/`、実行設定も `input/config/{saf,tdf}/` に分ける。
+以下のTDF用設定は `input/config/tdf/`、同梱TDF故障リストは `input/fault/tdf/` にある。
 ディレクトリ名ではモデルを切り替えないため、TDF用 `.set` には `-tdf` を明記する。
 
 ```text
@@ -25,12 +25,12 @@ CLIと `.set` の両方で `-tdf` / `-saf` を指定できる。省略時はSAF�
 ```bash
 mkdir -p output/tdf/full/{fdp,log}
 cd build
-./main_release -set ../input/script/tdf/s27_tdf_list.set
+./main_release -set ../input/config/tdf/s27_tdf_list.set
 # CLIで.setの指定を上書きする場合
-./main_release -set ../input/script/tdf/s27_tdf_list.set -tdf -jobs 4
+./main_release -set ../input/config/tdf/s27_tdf_list.set -tdf -jobs 4
 ```
 
-全代表故障を対象にする実行は、`input/script/tdf/common.set` の `{circuit}` を回路名に置き換えて行う
+全代表故障を対象にする実行は、`input/config/tdf/common.set` の `{circuit}` を回路名に置き換えて行う
 （`./scripts/run.sh tdf s27`。出力は `output/tdf/{fdp,log}/<回路名>.{csv,txt}`、上限はひな形の `-limit`）。
 `{s27,s208,s5378}_tdf_list.set` は同梱故障リストを読む個別設定で、s27/s208は無制限、s5378は `-limit 30`
 （出力は `output/tdf/{full,limit30}/`）。
