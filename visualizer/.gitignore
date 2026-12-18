@@ -1,6 +1,0 @@
-.cache/
-dist/
-web/public/data/
-node_modules/
-playwright-report/
-test-results/
