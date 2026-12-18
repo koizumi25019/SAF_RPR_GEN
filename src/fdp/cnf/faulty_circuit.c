@@ -7,6 +7,7 @@
 #include "ccadical.h"
 #include "fdp/cnf/tpg_model.h"
 #include "fdp/cnf/cnf.h"
+#include "fdp/cnf/gate_clauses.h"
 #include "fdp/analysis.h"
 #include "fdp/context.h"
 #include "fdp/cnf/essential_assignment.h"
@@ -41,21 +42,13 @@ bool CreateConsFC(
 		if (((nl[j].flag & TFO) == TFO) && ((nl[j].flag & FP) != FP))
 		{
 			if (!NormalScopeInDetectionCone(j)) continue;
-			switch (nl[j].type)
+			if (IsEncodableGate(nl[j].type))
 			{
-			case AND:	CreateConsFC_AND(solver, &nl[j]);		break;
-			case NAND:	CreateConsFC_NAND(solver, &nl[j]);		break;
-			case OR:	CreateConsFC_OR(solver, &nl[j]);		break;
-			case NOR:	CreateConsFC_NOR(solver, &nl[j]);		break;
-			case INV:	CreateConsFC_INV(solver, &nl[j]);		break;
-			case BUF:
-			case FOUT:	CreateConsFC_BUF(solver, &nl[j]);		break;
-			case EXOR:	CreateConsFC_XOR(solver, &nl[j]);		break;
-			case EXNOR:	CreateConsFC_XNOR(solver, &nl[j]);		break;
-
-			case IN:										break;
-
-			default:
+				ClauseSink sink = { .solver = solver };
+				EmitGateClauses(&sink, &nl[j], true);
+			}
+			else if (nl[j].type != IN)
+			{
 				printf("\n	SYSTEM ERROR: test pattern model generation failed. ");
 				printf("some gates are not supported. \n\n");
 				return false;
@@ -163,146 +156,4 @@ void CreateConsProp(
 		ccadical_add(solver, -(int)nl[i].varsfc);
 		ccadical_add(solver, 0);
 	}
-}
-
-//*************************************************************************************************************
-//	@name		：	CreateConsFC_AND
-//	@function	：	故障回路の制約を作成する -AND
-//*************************************************************************************************************
-void CreateConsFC_AND(CCaDiCaL* solver, NLIST* netptr)
-{
-	// (¬in1 ∨ ¬in2 ∨ ... ∨ z)
-	for (int i = 0; i < netptr->n_in; i++) {
-		ccadical_add(solver, -netptr->in[i]->varsfc);
-	}
-	ccadical_add(solver, netptr->varsfc);
-	ccadical_add(solver, 0);
-
-	// (in_i ∨ ¬z)
-	for (int i = 0; i < netptr->n_in; i++) {
-		ccadical_add(solver, netptr->in[i]->varsfc);
-		ccadical_add(solver, -netptr->varsfc);
-		ccadical_add(solver, 0);
-	}
-}
-
-//*************************************************************************************************************
-//	@name		：	CreateConsFC_NAND
-//	@function	：	故障回路の制約を作成する -NAND
-//*************************************************************************************************************
-void CreateConsFC_NAND(CCaDiCaL* solver, NLIST* netptr)
-{
-	// (¬in1 ∨ ¬in2 ∨ ... ∨ ¬z)
-	for (int i = 0; i < netptr->n_in; i++) {
-		ccadical_add(solver, -netptr->in[i]->varsfc);
-	}
-	ccadical_add(solver, -netptr->varsfc);
-	ccadical_add(solver, 0);
-
-	// (in_i ∨ z)
-	for (int i = 0; i < netptr->n_in; i++) {
-		ccadical_add(solver, netptr->in[i]->varsfc);
-		ccadical_add(solver, netptr->varsfc);
-		ccadical_add(solver, 0);
-	}
-}
-
-//*************************************************************************************************************
-//	@name		：	CreateConsFC_OR
-//	@function	：	create the faulty-circuit constriant -OR
-//*************************************************************************************************************
-void CreateConsFC_OR(CCaDiCaL* solver, NLIST* netptr)
-{
-	// (x1 ∨ x2 ∨ ... ∨ ¬z)
-	for (int i = 0; i < netptr->n_in; i++) {
-		ccadical_add(solver, netptr->in[i]->varsfc);
-	}
-	ccadical_add(solver, -netptr->varsfc);
-	ccadical_add(solver, 0);
-
-	// (¬xi ∨ z)
-	for (int i = 0; i < netptr->n_in; i++) {
-		ccadical_add(solver, -netptr->in[i]->varsfc);
-		ccadical_add(solver, netptr->varsfc);
-		ccadical_add(solver, 0);
-	}
-}
-
-//*************************************************************************************************************
-//	@name		：	CreateConsFC_NOR
-//	@function	：	故障回路の制約を作成する -NOR
-//*************************************************************************************************************
-void CreateConsFC_NOR(CCaDiCaL* solver, NLIST* netptr)
-{
-	// (x1 ∨ x2 ∨ ... ∨ z)
-	for (int i = 0; i < netptr->n_in; i++) {
-		ccadical_add(solver, netptr->in[i]->varsfc);
-	}
-	ccadical_add(solver, netptr->varsfc);
-	ccadical_add(solver, 0);
-
-	// (¬xi ∨ ¬z)
-	for (int i = 0; i < netptr->n_in; i++) {
-		ccadical_add(solver, -netptr->in[i]->varsfc);
-		ccadical_add(solver, -netptr->varsfc);
-		ccadical_add(solver, 0);
-	}
-}
-
-//*************************************************************************************************************
-//	@name		：	CreateConsFC_BUF
-//	@function	：	故障回路の制約を作成する -BUF
-//*************************************************************************************************************
-void CreateConsFC_BUF(CCaDiCaL* solver, NLIST* netptr)
-{
-	int in = netptr->in[0]->varsfc;
-	int z  = netptr->varsfc;
-
-	ccadical_add(solver, -in); ccadical_add(solver, z);  ccadical_add(solver, 0);
-	ccadical_add(solver, in);  ccadical_add(solver, -z); ccadical_add(solver, 0);
-}
-
-//*************************************************************************************************************
-//	@name		：	CreateConsFC_INV
-//	@function	：	故障回路の制約を作成する -INV
-//*************************************************************************************************************
-void CreateConsFC_INV(CCaDiCaL* solver, NLIST* netptr)
-{
-	int in = netptr->in[0]->varsfc;
-	int z  = netptr->varsfc;
-
-	ccadical_add(solver, in);  ccadical_add(solver, z);  ccadical_add(solver, 0);
-	ccadical_add(solver, -in); ccadical_add(solver, -z); ccadical_add(solver, 0);
-}
-
-//*************************************************************************************************************
-//	@name		：	CreateConsFC_XOR
-//	@function	：	故障回路の制約を作成する -XOR
-//*************************************************************************************************************
-void CreateConsFC_XOR(CCaDiCaL* solver, NLIST* netptr)
-{
-	int a = netptr->in[0]->varsfc;
-	int b = netptr->in[1]->varsfc;
-	int z = netptr->varsfc;
-
-	ccadical_add(solver, -a); ccadical_add(solver, -b); ccadical_add(solver, -z); ccadical_add(solver, 0);
-	ccadical_add(solver, a);  ccadical_add(solver, b);  ccadical_add(solver, -z); ccadical_add(solver, 0);
-	ccadical_add(solver, a);  ccadical_add(solver, -b); ccadical_add(solver, z);  ccadical_add(solver, 0);
-	ccadical_add(solver, -a); ccadical_add(solver, b);  ccadical_add(solver, z);  ccadical_add(solver, 0);
-}
-
-//*************************************************************************************************************
-//	@name		：	CreateConsFC_XNOR
-//	@function	：	故障回路の制約を作成する -XNOR
-//*************************************************************************************************************
-void CreateConsFC_XNOR(CCaDiCaL* solver, NLIST* netptr)
-{
-	int a = netptr->in[0]->varsfc;
-	int b = netptr->in[1]->varsfc;
-	int z = netptr->varsfc;
-
-	ccadical_add(solver, a);  ccadical_add(solver, b);  ccadical_add(solver, z);  ccadical_add(solver, 0);
-	ccadical_add(solver, -a); ccadical_add(solver, -b); ccadical_add(solver, z);  ccadical_add(solver, 0);
-	ccadical_add(solver, -a); ccadical_add(solver, b);  ccadical_add(solver, -z); ccadical_add(solver, 0);
-	ccadical_add(solver, a);  ccadical_add(solver, -b); ccadical_add(solver, -z); ccadical_add(solver, 0);
 }

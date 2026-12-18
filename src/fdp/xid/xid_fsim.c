@@ -1,139 +1,105 @@
 #include "fdp/xid/XID.h"
 #include "fault/fault_list.h"
 #include "fdp/cnf/normal_scope.h"
-//===================================================================
-// ゲートイベントドリブンシミュレーション関数のヘルパー関数
-//===================================================================
-static inline int in_val(size_t in_id, size_t ed_tag, XID_VAR_INFO* var_info) {
-	// 計算済み or 前置換サイト(置換サイトは未計算) fault_value を有効化
-	return (var_info[in_id].ed_tag == ed_tag)
-		? var_info[in_id].fault_2value
-		: var_info[in_id].normal_2value;
+
+/* 2値のイベントドリブン故障シミュレーション。
+   故障サイトの値を反転させ、値が変わったゲートの出力側だけをレベル順に再計算する。
+   故障値は fault_2value、故障のないときの値は normal_2value に格納する。 */
+
+/* ゲート入力の値。故障シミュレーションで計算済みなら故障値、そうでなければ正常値。 */
+static inline int input_value_under_fault(const NLIST_t* input, const XID_VAR_INFO* var_info) {
+	const XID_VAR_INFO* info = &var_info[input->n];
+	return (info->ed_tag == XID_COMPUTED) ? info->fault_2value : info->normal_2value;
 }
 
-static inline int in_val_and(const NLIST_t* node, size_t ed_tag, XID_VAR_INFO* var_info) {
-	NLIST_t** in = node->in;
-	size_t n_in = node->n_in;
-	if (n_in == 2) return in_val(in[0]->n, ed_tag, var_info) & in_val(in[1]->n, ed_tag, var_info);
+/* gate の入力 index 番目の値（故障の影響を受けた入力は故障値）。 */
+#define INPUT_VALUE(index) input_value_under_fault(gate->in[(index)], var_info)
 
-	int acc = in_val(in[0]->n, ed_tag, var_info);
-	for (size_t i = 1; i < n_in; ++i) {
-		acc &= in_val(in[i]->n, ed_tag, var_info);
-		if (acc == XID_ZERO) break;
+/* gate の故障値を、入力の値から求める。 */
+static int gate_value_under_fault(const NLIST_t* gate, const XID_VAR_INFO* var_info) {
+	const size_t n_in = gate->n_in;
+	int value;
+
+	switch (gate->type) {
+	case BUF:
+	case FOUT:
+		return INPUT_VALUE(0);
+	case INV:
+		return INPUT_VALUE(0) ^ 1;
+	case AND:
+	case NAND:
+		value = INPUT_VALUE(0);
+		for (size_t i = 1; i < n_in && value != XID_ZERO; ++i) { value &= INPUT_VALUE(i); }
+		return gate->type == NAND ? value ^ 1 : value;
+	case OR:
+	case NOR:
+		value = INPUT_VALUE(0);
+		for (size_t i = 1; i < n_in && value != XID_ONE; ++i) { value |= INPUT_VALUE(i); }
+		return gate->type == NOR ? value ^ 1 : value;
+	case EXOR:
+	case EXNOR:
+		value = INPUT_VALUE(0);
+		for (size_t i = 1; i < n_in; ++i) { value ^= INPUT_VALUE(i); }
+		return gate->type == EXNOR ? value ^ 1 : value;
+	default:
+		/* DFF/RDFF/DFFS/RDFFS/GND/ACC は仕様未対応のため非対応（必要ないため）。
+		   入力を持たないゲートもあるので、ここでは入力を読まない。 */
+		ERROR_PRINTF("Unsupported gate type in event-driven fault simulation: (type)%" PRId8 "\n", gate->type);
+		DEBUG_ASSERT(0);
+		return var_info[gate->n].fault_2value;
 	}
-	return acc;
 }
 
-static inline int in_val_or(const NLIST_t* node, size_t ed_tag, XID_VAR_INFO* var_info) {
-	NLIST_t** in = node->in;
-	size_t n_in = node->n_in;
-	if (n_in == 2) return in_val(in[0]->n, ed_tag, var_info) | in_val(in[1]->n, ed_tag, var_info);
-
-	int acc = in_val(in[0]->n, ed_tag, var_info);
-	for (size_t i = 1; i < n_in; ++i) {
-		acc |= in_val(in[i]->n, ed_tag, var_info);
-		if (acc == XID_ONE) break;
-	}
-	return acc;
-}
-
-static inline int in_val_xor(const NLIST_t* node, size_t ed_tag, XID_VAR_INFO* var_info) {
-	NLIST_t** in = node->in;
-	size_t n_in = node->n_in;
-	if (n_in == 2) return in_val(in[0]->n, ed_tag, var_info) ^ in_val(in[1]->n, ed_tag, var_info);
-
-	int acc = in_val(in[0]->n, ed_tag, var_info);
-	for (size_t i = 1; i < n_in; ++i) {
-		acc ^= in_val(in[i]->n, ed_tag, var_info);
-	}
-	return acc;
-}
-
-typedef void (*ed_fsim_func_t)(const NLIST_t* node, size_t node_id, size_t ed_tag, XID_VAR_INFO* var_info);
-static inline void ed_fsim_buf(const NLIST_t* node, size_t node_id, size_t ed_tag, XID_VAR_INFO* var_info) { var_info[node_id].fault_2value = in_val(node->in[0]->n, ed_tag, var_info); }
-static inline void ed_fsim_inv(const NLIST_t* node, size_t node_id, size_t ed_tag, XID_VAR_INFO* var_info) { var_info[node_id].fault_2value = in_val(node->in[0]->n, ed_tag, var_info) ^ 1; }
-static inline void ed_fsim_and(const NLIST_t* node, size_t node_id, size_t ed_tag, XID_VAR_INFO* var_info) { var_info[node_id].fault_2value = in_val_and(node, ed_tag, var_info); }
-static inline void ed_fsim_nand(const NLIST_t* node, size_t node_id, size_t ed_tag, XID_VAR_INFO* var_info) { var_info[node_id].fault_2value = in_val_and(node, ed_tag, var_info) ^ 1; }
-static inline void ed_fsim_or(const NLIST_t* node, size_t node_id, size_t ed_tag, XID_VAR_INFO* var_info) { var_info[node_id].fault_2value = in_val_or(node, ed_tag, var_info); }
-static inline void ed_fsim_nor(const NLIST_t* node, size_t node_id, size_t ed_tag, XID_VAR_INFO* var_info) { var_info[node_id].fault_2value = in_val_or(node, ed_tag, var_info) ^ 1; }
-static inline void ed_fsim_exor(const NLIST_t* node, size_t node_id, size_t ed_tag, XID_VAR_INFO* var_info) { var_info[node_id].fault_2value = in_val_xor(node, ed_tag, var_info); }
-static inline void ed_fsim_exnor(const NLIST_t* node, size_t node_id, size_t ed_tag, XID_VAR_INFO* var_info) { var_info[node_id].fault_2value = in_val_xor(node, ed_tag, var_info) ^ 1; }
-static inline void ed_fsim_unsupported(const NLIST_t* node, size_t node_id, size_t ed_tag, XID_VAR_INFO* var_info) {
-	(void)node_id; (void)ed_tag; (void)var_info;
-	ERROR_PRINTF("Unsupported gate type in event-driven fault simulation: (type)%" PRId8 "\n", node->type);
-	DEBUG_ASSERT(0);
-}
-
-static ed_fsim_func_t ed_fsim[MAX_GATE_TYPE] = { 0 };
-static void init_ed_sppfp_table(void) {
-	static _Bool initialized = 0;
-	if (initialized) return;
-	initialized = 1;
-
-	for (size_t i = 0; i < MAX_GATE_TYPE; ++i) ed_fsim[i] = ed_fsim_unsupported;
-
-	ed_fsim[BUF] = ed_fsim_buf;
-	ed_fsim[FOUT] = ed_fsim_buf;
-	ed_fsim[INV] = ed_fsim_inv;
-	ed_fsim[AND] = ed_fsim_and;
-	ed_fsim[NAND] = ed_fsim_nand;
-	ed_fsim[OR] = ed_fsim_or;
-	ed_fsim[NOR] = ed_fsim_nor;
-	ed_fsim[EXOR] = ed_fsim_exor;
-	ed_fsim[EXNOR] = ed_fsim_exnor;
-
-	// DFF/RDFF/DFFS/RDFFS/GND/ACC は仕様未対応のため非対応（必要ないため）
-}
+#undef INPUT_VALUE
 
 /* 故障の影響は正常CNFの範囲内にだけ流す。観測点は範囲内にあり、範囲は入力側に閉じているので、
-   範囲外への伝搬は検出判定に影響しない。範囲外のネットの作業領域には触れない。 */
-static void ED_push_out(NLIST_t* net, size_t ed_tag, XID_VAR_INFO* var_info) {
+   範囲外への伝搬は検出判定に影響しない。範囲外のネットの作業領域には触れない。
+   net の出力先を、まだ積まれていなければ評価待ち(XID_STACKED)にしてレベルスタックへ積む。 */
+static void push_fanouts_for_evaluation(NLIST_t* net, XID_VAR_INFO* var_info) {
 	for (size_t i = 0; i < net->n_out; ++i) {
-		if (!NormalScopeRequiredNet(net->out[i]->n)) continue;
-		XID_VAR_INFO* info = &var_info[net->out[i]->n];
+		NLIST_t* fanout = net->out[i];
+		if (!NormalScopeRequiredNet(fanout->n)) continue;
 
-		if (info->ed_tag != ed_tag && info->ed_tag != XID_STACKED) {
+		XID_VAR_INFO* info = &var_info[fanout->n];
+		if (info->ed_tag != XID_COMPUTED && info->ed_tag != XID_STACKED) {
 			info->ed_tag = XID_STACKED;
-			push_lev_net(net->out[i]);
+			push_lev_net(fanout);
 		}
 	}
 }
 
-void xid_fsim(size_t fsigID, XID_VAR_INFO* var_info, DETECT_PO* detect_po) {
-	init_ed_sppfp_table();
+/* fault_site_id の故障を注入して2値シミュレーションを行い、
+   故障の影響が届いた観測点(TPO)を detect_po に記録する。 */
+void xid_fsim(size_t fault_site_id, XID_VAR_INFO* var_info, DETECT_PO* detect_po) {
+	/* 故障値の設定（正常値を反転） */
+	var_info[fault_site_id].fault_2value = var_info[fault_site_id].normal_2value ^ 1;
+	var_info[fault_site_id].ed_tag = XID_COMPUTED;
 
-	/* -------------------- イベントドリブン処理 ------------------------ */
-	size_t ed_tag = XID_COMPUTED;
-	// 故障値の設定（正常値を反転）
-	var_info[fsigID].fault_2value = var_info[fsigID].normal_2value ^ 1;
-	var_info[fsigID].ed_tag = ed_tag;
-	NLIST_t* tmp_net = &nl[fsigID];
-	if (tmp_net->flag & TPO) {
-		detect_po->po_id[detect_po->n_det_po++] = tmp_net->n;
+	NLIST_t* current_net = &nl[fault_site_id];
+	if (current_net->flag & TPO) {
+		detect_po->po_id[detect_po->n_det_po++] = current_net->n;
 	}
-	ED_push_out(tmp_net, ed_tag, var_info);
+	push_fanouts_for_evaluation(current_net, var_info);
 
-	// 新しい値を計算
-	vsize_t event_lev = tmp_net->level;
+	/* 評価待ちのゲートをレベルの低い順に再計算する */
+	vsize_t event_level = current_net->level;
 	while (get_total_net_count()) {
-		event_lev = check_lev(event_lev);
-		tmp_net = pop_lev_net(event_lev);
+		event_level = check_lev(event_level);
+		current_net = pop_lev_net(event_level);
 
-		// 演算
-		size_t tmp_id = tmp_net->n;
-		var_info[tmp_id].ed_tag = ed_tag;
-		(*ed_fsim[tmp_net->type])(tmp_net, tmp_id, ed_tag, var_info);
+		XID_VAR_INFO* info = &var_info[current_net->n];
+		info->ed_tag = XID_COMPUTED;
+		info->fault_2value = gate_value_under_fault(current_net, var_info);
 
-		// 変化なし
-		if (var_info[tmp_id].fault_2value == var_info[tmp_id].normal_2value) { continue; }
+		/* 値が変わらなければ、これより先へ故障の影響は伝わらない */
+		if (info->fault_2value == info->normal_2value) { continue; }
 
-		// 観測点はSAFのPOまたはTDFのPPO。内部の観測点でも伝搬を続ける。
-		if (tmp_net->flag & TPO)
-			detect_po->po_id[detect_po->n_det_po++] = tmp_net->n;
-		if (tmp_net->n_out > 0) {
-			ED_push_out(tmp_net, ed_tag, var_info);
+		/* 観測点はSAFのPOまたはTDFのPPO。内部の観測点でも伝搬を続ける。 */
+		if (current_net->flag & TPO) {
+			detect_po->po_id[detect_po->n_det_po++] = current_net->n;
 		}
-
+		if (current_net->n_out > 0) {
+			push_fanouts_for_evaluation(current_net, var_info);
+		}
 	}
-	return;
 }

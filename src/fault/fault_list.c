@@ -28,6 +28,68 @@ static bool IsBlankLine(const char* line)
 	return true;
 }
 
+/* 故障リストファイルから故障を読み込む。 */
+static bool ReadFaultFile(void)
+{
+	FILE* file = (FILE*)NULL;
+	bool succeeded = true;
+
+	/** 「故障ファイル」を読み込みモードで開く */
+	fileOpen(&file, opt.file.input.fault, "r");
+
+	char* line = (char*)allocMemory(MAXSIZE_BUFFER, sizeof(char));
+
+	/** 故障リストを作成する */
+	while (COMP_EOF(fgets(line, MAXSIZE_BUFFER, file)))
+	{
+		if (!IsBlankLine(line) && CreateFaultList(line) != READ_OKAY)
+		{
+			succeeded = false;   /* エラー時は進捗表示を出さずに終了する */
+			break;
+		}
+		printf("\r	Reading fault infomation progress  >> %d", readdata.fault.numinit);
+	}
+	if (succeeded) printf("\n");
+
+	free(line);
+
+	/** 「故障ファイル」を閉じる */
+	if (ferror(file))
+	{
+		fprintf(stderr, "ERROR: cannot read fault list %s\n", opt.file.input.fault);
+		succeeded = false;
+	}
+	fclose(file);
+	return succeeded;
+}
+
+/* 自動生成する故障1個を「ネット名<TAB>種別」の行にして登録する。 */
+static bool AddGeneratedFault(const NLIST* net, int fault_type)
+{
+	static char line[MAXSIZE_BUFFER];
+	snprintf(line, sizeof(line), "%s\t%s\n", net->name, FaultTypeName(fault_type));
+	return CreateFaultList(line) == READ_OKAY;
+}
+
+/* 故障リストが指定されていないとき、等価関係の解析で代表として残ったYESの故障を全て生成する。
+ * TDFの故障サイトは2時刻展開前の全信号線（= peer_1t を持つ2時刻目コピーとPI）。 */
+static bool GenerateRepresentativeFaults(void)
+{
+	readdata.fault.numinit = 0;
+
+	for (int i = 0; i < n_net; i++)
+	{
+		if (opt.fault_model == FM_TDF && nl[i].peer_1t == (NLIST*)NULL) continue;   // 1時刻目コピーは故障サイトでない
+
+		if (nl[i].test_sa0 == YES && !AddGeneratedFault(&nl[i], SF0)) return false;   // SAF: sa0 / TDF: STR
+		if (nl[i].test_sa1 == YES && !AddGeneratedFault(&nl[i], SF1)) return false;   // SAF: sa1 / TDF: STF
+	}
+
+	printf("\r	Representative fault generation completed%s. Total faults: %d\n",
+	       opt.fault_model == FM_TDF ? " (TDF)" : "", readdata.fault.numinit);
+	return true;
+}
+
 //*************************************************************************************************************
 //	@name		F@ReadFault
 //	@function	F	故障を読み込む
@@ -37,104 +99,13 @@ bool ReadFault(
 	void
 )
 {
-    if (!InitFaultEquivalence()) return READ_ERROR;
-	if (opt.file.input.fault != FILE_NOSET)
+	if (!InitFaultEquivalence()) return READ_ERROR;
 
-	{
-		FILE * fileptr = (FILE*)NULL;
-		char* buffer = (char*)NULL;
+	bool succeeded = (opt.file.input.fault != FILE_NOSET) ? ReadFaultFile()
+	                                                      : GenerateRepresentativeFaults();
+	if (!succeeded) return READ_ERROR;
 
-		/** 「故障ファイル」を読み込みモードで開く */
-		fileOpen(&fileptr, opt.file.input.fault, "r");
-
-		buffer = (char*)allocMemory(MAXSIZE_BUFFER, sizeof(char));
-
-		/** 故障リストを作成する */
-		bool failed = false;
-		while (COMP_EOF(fgets(buffer, MAXSIZE_BUFFER, fileptr)))
-		{
-			if (!IsBlankLine(buffer))
-			{
-				if (CreateFaultList(buffer) != READ_OKAY)
-				{
-					failed = true;
-					break;
-				}
-			}
-			printf("\r	Reading fault infomation progress  >> %d", readdata.fault.numinit);
-		}
-		printf("\n");
-		free(buffer);
-
-		/** 「故障ファイル」を閉じる */
-		if (ferror(fileptr))
-		{
-			fprintf(stderr, "ERROR: cannot read fault list %s\n", opt.file.input.fault);
-			failed = true;
-		}
-		fclose(fileptr);
-		if (failed) return READ_ERROR;
-	}
-	else if (opt.fault_model == FM_TDF)
-	{
-		//-------------------------------------------------------------------
-		// TDF 故障ファイルなし：全代表故障の自動生成
-		// 故障サイトは2時刻展開前の全信号線（= peer_1t を持つ 2時刻目コピーと PI）
-		//-------------------------------------------------------------------
-		int i;
-		char buffer[MAXSIZE_BUFFER];
-
-		readdata.fault.numinit = 0;
-
-		for (i = 0; i < n_net; i++)
-		{
-			if (nl[i].peer_1t == (NLIST*)NULL) continue;   // 1時刻目コピーは故障サイトでない
-
-			if (nl[i].test_sa0 == YES)   // STR
-			{
-				snprintf(buffer, sizeof(buffer), "%s\tSTR\n", nl[i].name);
-				if (CreateFaultList(buffer) != READ_OKAY) return READ_ERROR;
-			}
-
-			if (nl[i].test_sa1 == YES)   // STF
-			{
-				snprintf(buffer, sizeof(buffer), "%s\tSTF\n", nl[i].name);
-				if (CreateFaultList(buffer) != READ_OKAY) return READ_ERROR;
-			}
-		}
-
-		printf("\r	Representative fault generation completed (TDF). Total faults: %d\n", readdata.fault.numinit);
-	}
-	else
-	{
-		//-------------------------------------------------------------------
-		// 故障ファイルが指定されていない場合：全故障生成＆代表故障の抽出
-		//-------------------------------------------------------------------
-		int i;
-		char buffer[MAXSIZE_BUFFER];
-
-		readdata.fault.numinit = 0;
-
-		// ネットリストを再度走査し、YESのフラグが残っているものだけ FNODE 化する
-		for (i = 0; i < n_net; i++)
-		{
-			if (nl[i].test_sa0 == YES)
-			{
-				snprintf(buffer, sizeof(buffer), "%s\tsa0\n", nl[i].name);
-				if (CreateFaultList(buffer) != READ_OKAY) return READ_ERROR;
-			}
-
-			if (nl[i].test_sa1 == YES)
-			{
-				snprintf(buffer, sizeof(buffer), "%s\tsa1\n", nl[i].name);
-				if (CreateFaultList(buffer) != READ_OKAY) return READ_ERROR;
-			}
-		}
-
-		printf("\r	Representative fault generation completed. Total faults: %d\n", readdata.fault.numinit);
-	}
-
-    return FinalizeFaultEquivalence() ? READ_OKAY : READ_ERROR;
+	return FinalizeFaultEquivalence() ? READ_OKAY : READ_ERROR;
 }
 
 //*************************************************************************************************************
@@ -218,30 +189,14 @@ static bool ParseFaultType(
 		printf("type of fault error.\n\n");
 		return false;
 	}
-	if (opt.fault_model == FM_TDF)
-	{
-		if      (!strcmp(token, "STR")) *type_out = SF0;   /* slow-to-rise: t1=0, t2でsa0挙動 */
-		else if (!strcmp(token, "STF")) *type_out = SF1;   /* slow-to-fall: t1=1, t2でsa1挙動 */
-		else
-		{
-			printf("\n\tFILE ERROR: fault file reading failed. ");
-			printf("%c%s%c unexpected type of fault (-tdf では STR/STF を指定).\n\n", '"', token, '"');
-			return false;
-		}
-		return true;
-	}
-	if (!strcmp(token, "sa0"))
-	{
-		*type_out = SF0;
-	}
-	else if (!strcmp(token, "sa1"))
-	{
-		*type_out = SF1;
-	}
+	/* 受け付ける名前は故障モデルで決まる（SAF: sa0/sa1、TDF: STR/STF）。 */
+	if      (!strcmp(token, FaultTypeName(SF0))) *type_out = SF0;   /* TDF slow-to-rise: t1=0, t2でsa0挙動 */
+	else if (!strcmp(token, FaultTypeName(SF1))) *type_out = SF1;   /* TDF slow-to-fall: t1=1, t2でsa1挙動 */
 	else
 	{
 		printf("\n\tFILE ERROR: fault file reading failed. ");
-		printf("%c%s%c unexpected type of fault.\n\n", '"', token, '"');
+		printf("%c%s%c unexpected type of fault%s.\n\n", '"', token, '"',
+		       opt.fault_model == FM_TDF ? " (-tdf では STR/STF を指定)" : "");
 		return false;
 	}
 	return true;
@@ -297,73 +252,72 @@ static NLIST* FindNetByName(
 	return (NLIST*)NULL;
 }
 
+/* 故障ノードと、その文字列を解放する。 */
+static void FreeFaultNode(FNODE* fault)
+{
+	if (fault == NULL) return;
+	free(fault->string);
+	free(fault->name);
+	free(fault);
+}
+
 //*************************************************************************************************************
 //	@name		CreateFaultNode
 //	@function	故障ノードを作成する
-//	@return		(FNODE*) 故障ノードへのポインタ
+//	@return		(FNODE*) 故障ノードへのポインタ。入力が不正なら NULL
 //*************************************************************************************************************
 static FNODE* CreateFaultNode(
 	char* buffer			  /**< バッファ */
 )
 {
 	char* context = (char*)NULL;
-	FNODE* fnodeptr = (FNODE*)NULL;
-	char* name = (char*)NULL;
-
-	fnodeptr = (FNODE*)allocMemory(1, sizeof(FNODE));
+	FNODE* fault = (FNODE*)allocMemory(1, sizeof(FNODE));
 
 	/** 文字列を設定する（重複判定のキー。strtok_r で区切る前に複製する） */
-	fnodeptr->string = strdup(buffer);
+	fault->string = strdup(buffer);
 
 	/** 名前を設定する */
-	name = strtok_r(buffer, " \t\r\n", &context);
+	char* name = strtok_r(buffer, " \t\r\n", &context);
 	if (name == NULL)
 	{
 		printf("\n\tFILE ERROR: fault file reading failed. ");
 		printf("fault name is missing.\n\n");
-		free(fnodeptr->string);
-		free(fnodeptr);
+		FreeFaultNode(fault);
 		return (FNODE*)NULL;
 	}
-	fnodeptr->name = strdup(name);
+	fault->name = strdup(name);
 
 	/** タイプを設定する */
-	if (!ParseFaultType(&context, &fnodeptr->type))
+	if (!ParseFaultType(&context, &fault->type))
 	{
-		free(fnodeptr->string);
-		free(fnodeptr->name);
-		free(fnodeptr);
+		FreeFaultNode(fault);
 		return (FNODE*)NULL;
 	}
 
 	/** ネットリストへのポインタを設定する */
-	fnodeptr->netptr = FindNetByName(fnodeptr->name);
-	if (fnodeptr->netptr == (NLIST*)NULL)
+	fault->netptr = FindNetByName(fault->name);
+	if (fault->netptr == (NLIST*)NULL)
 	{
-		free(fnodeptr->string);
-		free(fnodeptr->name);
-		free(fnodeptr);
+		FreeFaultNode(fault);
 		return (FNODE*)NULL;
 	}
 
 	/** TDF: 励起条件を課す1時刻目コピー（2時刻展開時に peer_1t が張られている） */
-	fnodeptr->exc_netptr = (NLIST*)NULL;
+	fault->exc_netptr = (NLIST*)NULL;
 	if (opt.fault_model == FM_TDF)
 	{
-		fnodeptr->exc_netptr = fnodeptr->netptr->peer_1t;
-		if (fnodeptr->exc_netptr == (NLIST*)NULL)
+		fault->exc_netptr = fault->netptr->peer_1t;
+		if (fault->exc_netptr == (NLIST*)NULL)
 		{
 			printf("\n\tFILE ERROR: fault file reading failed. ");
-			printf("%c%s%c is not a 2nd-frame net (TDF).\n\n", '"', fnodeptr->name, '"');
-			free(fnodeptr->string);
-			free(fnodeptr->name);
-			free(fnodeptr);
+			printf("%c%s%c is not a 2nd-frame net (TDF).\n\n", '"', fault->name, '"');
+			FreeFaultNode(fault);
 			return (FNODE*)NULL;
 		}
 	}
 
 	/** 次ノードへのポインタを設定する */
-	fnodeptr->nextptr = (FNODE*)NULL;
+	fault->nextptr = (FNODE*)NULL;
 
-	return fnodeptr;
+	return fault;
 }

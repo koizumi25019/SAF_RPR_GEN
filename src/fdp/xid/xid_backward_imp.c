@@ -1,284 +1,150 @@
 #include "fdp/xid/XID.h"
 
+/* 後方含意：ゲートの出力値が決まったとき、入力に課せられる値を求めて伝搬する。
+   正常値と故障値は独立に扱うので、側（XID_FLAG_NORMAL / XID_FLAG_FAULT）の配列で処理する。 */
 
-// ===================================================================
-// ゲート別後方含意関数のヘルパー関数(XID用)
-// ===================================================================
+#define SIDE_COUNT 2
+static const XID_TAG_FLAG SIDES[SIDE_COUNT] = { XID_FLAG_NORMAL, XID_FLAG_FAULT };
 
-typedef void (*xid_bimp_func_t)(Queue_t* bwd_q, Queue_t* jus_q, NLIST_t* t_net, XID_VAR_INFO* var_info, int n3v, int f3v);
+/* ------------------------------------------------------------------
+   AND / NAND / OR / NOR
+   ------------------------------------------------------------------
+   controlling_value : 制御値（AND/NAND=0, OR/NOR=1）
+   output_inverted   : 出力が反転しているか（AND/OR=false, NAND/NOR=true）
 
-static void xid_bimp_unsupported(Queue_t* bwd_q, Queue_t* jus_q, NLIST_t* t_net, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	(void)bwd_q; (void)jus_q; (void)var_info; (void)n3v; (void)f3v;
-	ERROR_PRINTF("Unsupported gate type in backward implication: (type)%" PRId8 "\n", t_net->type);
-	DEBUG_ASSERT(0);
-}
+   出力値によって、入力への要求は次の2通りに分かれる。
+   - 強制（force）: 全入力を非制御値にしなければならない（AND の出力が1、など）。
+   - 探索（search）: いずれかの入力が制御値でなければならない（AND の出力が0、など）。
+                     制御値にできる入力が1つだけなら、その入力に確定する（限定含意）。
+                     2つ以上あれば選べないので、J-frontier（未正当化ゲート）として jus_queue に積む。 */
 
-static void xid_bimp_skip(Queue_t* bwd_q, Queue_t* jus_q, NLIST_t* t_net, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	(void)bwd_q; (void)jus_q; (void)t_net; (void)var_info; (void)n3v; (void)f3v;
-	// 何もしない
-}
+/* 探索（search）の状態。側ごとに持つ。 */
+typedef struct {
+	bool      satisfied;        /* 既に制御値の入力があり、要求が満たされている（または探索不要） */
+	NLIST_t*  candidate;        /* 制御値にできる入力（最後に見つけたもの） */
+	size_t    candidate_count;  /* 制御値にできる入力の数 */
+} JustifySearch;
 
-// -------------------------------------------------------------
-// BUF / INV
-// -------------------------------------------------------------
-static void xid_bimp_buf(Queue_t* bwd_q, Queue_t* jus_q, NLIST_t* t_net, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	(void)jus_q;
-	NLIST_t* in = t_net->in[0];
-	XID_VAR_INFO* in_info = &var_info[in->n];
-	size_t current_tag = in_info->xid_tag;
-	if (current_tag == XID_FLAG_BOTH) { return; }
+static void imply_backward_controlling_gate(Queue_t* backward_queue, Queue_t* justify_queue, NLIST_t* gate,
+                                            XID_VAR_INFO* var_info, const int output_value[SIDE_COUNT],
+                                            int controlling_value, bool output_inverted) {
+	const int non_controlling_value = controlling_value ^ 1;
+	const int force_output_value  = output_inverted ? controlling_value : non_controlling_value;
+	const int search_output_value = output_inverted ? non_controlling_value : controlling_value;
 
-	_Bool updated = 0;
-
-	if (n3v != XID_X && !(current_tag & XID_FLAG_NORMAL)) {
-		in_info->normal_3value = n3v;
-		current_tag |= XID_FLAG_NORMAL;
-		updated = 1;
-	}
-	if (f3v != XID_X && !(current_tag & XID_FLAG_FAULT)) {
-		in_info->fault_3value = f3v;
-		current_tag |= XID_FLAG_FAULT;
-		updated = 1;
+	JustifySearch search[SIDE_COUNT];
+	for (int s = 0; s < SIDE_COUNT; ++s) {
+		search[s] = (JustifySearch){ .satisfied = (output_value[s] != search_output_value),
+		                             .candidate = NULL, .candidate_count = 0 };
 	}
 
-	if (updated) {
-		in_info->xid_tag = current_tag;
-		enqueue(bwd_q, in);
-	}
-}
+	/* 各入力について、強制の書き込みと、探索の候補集めを行う */
+	for (size_t i = 0; i < gate->n_in; ++i) {
+		NLIST_t* input = gate->in[i];
+		XID_VAR_INFO* input_info = &var_info[input->n];
+		bool input_updated = false;
 
-static void xid_bimp_inv(Queue_t* bwd_q, Queue_t* jus_q, NLIST_t* t_net, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	(void)jus_q;
-	NLIST_t* in = t_net->in[0];
-	XID_VAR_INFO* in_info = &var_info[in->n];
-	size_t current_tag = in_info->xid_tag;
-	if (current_tag == XID_FLAG_BOTH) { return; }
-
-	_Bool updated = 0;
-
-	if (n3v != XID_X && !(current_tag & XID_FLAG_NORMAL)) {
-		in_info->normal_3value = n3v ^ 1;
-		current_tag |= XID_FLAG_NORMAL;
-		updated = 1;
-	}
-	if (f3v != XID_X && !(current_tag & XID_FLAG_FAULT)) {
-		in_info->fault_3value = f3v ^ 1;
-		current_tag |= XID_FLAG_FAULT;
-		updated = 1;
-	}
-
-	if (updated) {
-		in_info->xid_tag = current_tag;
-		enqueue(bwd_q, in);
-	}
-}
-
-// -------------------------------------------------------------
-// AND / NAND / OR / NOR の汎用後方含意
-// -------------------------------------------------------------
-// c_val  : 制御値 (AND/NAND=0, OR/NOR=1)
-// is_inv : 出力反転 (AND/OR=0, NAND/NOR=1)
-static void xid_bimp_universal(Queue_t* bwd_q, Queue_t* jus_q, NLIST_t* t_net, XID_VAR_INFO* var_info, int n3v, int f3v, int c_val, int is_inv) {
-	const int nc_val = c_val ^ 1;
-	const int trigger_force = (is_inv) ? c_val : nc_val;
-	const int trigger_search = (is_inv) ? nc_val : c_val;
-
-	NLIST_t* n_cand = NULL, * f_cand = NULL;
-	int n_cnt = 0, f_cnt = 0;
-
-	// 出力が「探索トリガー」でなければ、探索完了(done)扱い
-	int n_done = (n3v != trigger_search);
-	int f_done = (f3v != trigger_search);
-
-	// -------------------------------------------------------------
-	// メインループ (Forceの処理と、Searchの候補探し)
-	// -------------------------------------------------------------
-	for (size_t i = 0; i < t_net->n_in; ++i) {
-		NLIST_t* in_node = t_net->in[i];
-		XID_VAR_INFO* in_info = &var_info[in_node->n];
-
-		size_t current_tag = in_info->xid_tag;
-		_Bool updated = 0;
-
-		// --- 正常値 (Normal) ---
-		if (n3v == trigger_force) {
-			// Force: 入力をすべて「非制御値」にする
-			if (!(current_tag & XID_FLAG_NORMAL)) {
-				in_info->normal_3value = nc_val;
-				current_tag |= XID_FLAG_NORMAL;
-				updated = 1;
+		for (int s = 0; s < SIDE_COUNT; ++s) {
+			if (output_value[s] == force_output_value) {
+				input_updated |= xid_assign_if_unset(input_info, SIDES[s], non_controlling_value);
+			}
+			else if (output_value[s] == search_output_value) {
+				int input_value = xid_value_or_x(input_info, SIDES[s]);
+				if (input_value == controlling_value) {
+					search[s].satisfied = true;
+				}
+				else if (input_value == XID_X && xid_model_value(input_info, SIDES[s]) == controlling_value) {
+					/* 未確定だが、モデルの値は制御値 → 制御値にできる候補 */
+					search[s].candidate = input;
+					search[s].candidate_count++;
+				}
 			}
 		}
-		else if (n3v == trigger_search) {
-			// Search: 入力の「制御値」を探す
-			if (current_tag & XID_FLAG_NORMAL) {
-				if (in_info->normal_3value == c_val) { n_done = 1; }
-			}
-			else if (in_info->normal_2value == c_val) { // XID_X の場合
-				n_cand = in_node;
-				n_cnt++;
-			}
-		}
-
-		// --- 故障値 (Fault) ---
-		if (f3v == trigger_force) {
-			if (!(current_tag & XID_FLAG_FAULT)) {
-				in_info->fault_3value = nc_val;
-				current_tag |= XID_FLAG_FAULT;
-				updated = 1;
-			}
-		}
-		else if (f3v == trigger_search) {
-			if (current_tag & XID_FLAG_FAULT) {
-				if (in_info->fault_3value == c_val) { f_done = 1; }
-			}
-			else if (in_info->fault_2value == c_val) { // XID_X の場合
-				f_cand = in_node;
-				f_cnt++;
-			}
-		}
-
-		// Force処理で値が更新された場合のみ書き戻してエンキュー
-		if (updated) {
-			in_info->xid_tag = current_tag;
-			enqueue(bwd_q, in_node);
-		}
+		if (input_updated) { enqueue(backward_queue, input); }
 	}
 
-	// -------------------------------------------------------------
-	// 限定含意
-	// -------------------------------------------------------------
+	/* 限定含意：制御値にできる入力が1つだけなら、その入力を制御値に確定する */
 	NLIST_t* last_enqueued = NULL;
+	for (int s = 0; s < SIDE_COUNT; ++s) {
+		if (search[s].satisfied || search[s].candidate_count != 1) { continue; }
+		search[s].satisfied = true;
 
-	// 正常値
-	if (!n_done && n_cnt == 1) {
-		n_done = 1;
-		XID_VAR_INFO* c_info = &var_info[n_cand->n];
-		size_t c_tag = c_info->xid_tag;
-
-		// ループ内のFault側Forceでキューに積まれている可能性もあるが
-		// タグを読んで未確定なら設定する
-		if (!(c_tag & XID_FLAG_NORMAL)) {
-			c_info->normal_3value = c_val;
-			c_tag |= XID_FLAG_NORMAL;
-			c_info->xid_tag = c_tag;
-			enqueue(bwd_q, n_cand);
-			last_enqueued = n_cand;
+		NLIST_t* candidate = search[s].candidate;
+		if (xid_assign_if_unset(&var_info[candidate->n], SIDES[s], controlling_value)
+		    && candidate != last_enqueued) {  /* 正常側で積んだ入力を故障側で二重に積まない */
+			enqueue(backward_queue, candidate);
+			last_enqueued = candidate;
 		}
 	}
 
-	// 故障値
-	if (!f_done && f_cnt == 1) {
-		f_done = 1;
-		XID_VAR_INFO* c_info = &var_info[f_cand->n];
-		size_t c_tag = c_info->xid_tag;
-
-		if (!(c_tag & XID_FLAG_FAULT)) {
-			c_info->fault_3value = c_val;
-			c_tag |= XID_FLAG_FAULT;
-			c_info->xid_tag = c_tag;
-			if (f_cand != last_enqueued) {
-				enqueue(bwd_q, f_cand);
+	/* 選べない（制御値にできる入力が2つ以上ある）要求が残っていれば J-frontier に登録 */
+	if (justify_queue != NULL) {
+		for (int s = 0; s < SIDE_COUNT; ++s) {
+			if (!search[s].satisfied && search[s].candidate_count >= 2) {
+				enqueue(justify_queue, gate);
+				break;
 			}
 		}
 	}
+}
 
-	// -------------------------------------------------------------
-	// J-Frontier 登録
-	// -------------------------------------------------------------
-	if (jus_q != NULL) {
-		if ((!n_done && n_cnt >= 2) || (!f_done && f_cnt >= 2)) {
-			enqueue(jus_q, t_net);
-		}
+/* ------------------------------------------------------------------
+   EXOR / EXNOR
+   出力が決まっても入力は一意に決まらない。全入力をモデルの2値で確定させる（モデル誘導）。
+   ------------------------------------------------------------------ */
+static void imply_backward_parity_gate(Queue_t* backward_queue, NLIST_t* gate, XID_VAR_INFO* var_info) {
+	for (size_t i = 0; i < gate->n_in; ++i) {
+		NLIST_t* input = gate->in[i];
+		const XID_VAR_INFO* input_info = &var_info[input->n];
+		xid_assign_and_enqueue(backward_queue, input, var_info,
+		                       input_info->normal_2value, input_info->fault_2value);
 	}
 }
 
-// ゲートタイプ別の呼び出しラッパー
-static void xid_bimp_and(Queue_t* bwd_q, Queue_t* jus_q, NLIST_t* t_net, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	xid_bimp_universal(bwd_q, jus_q, t_net, var_info, n3v, f3v, XID_ZERO, 0);
-}
-static void xid_bimp_nand(Queue_t* bwd_q, Queue_t* jus_q, NLIST_t* t_net, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	xid_bimp_universal(bwd_q, jus_q, t_net, var_info, n3v, f3v, XID_ZERO, 1);
-}
-static void xid_bimp_or(Queue_t* bwd_q, Queue_t* jus_q, NLIST_t* t_net, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	xid_bimp_universal(bwd_q, jus_q, t_net, var_info, n3v, f3v, XID_ONE, 0);
-}
-static void xid_bimp_nor(Queue_t* bwd_q, Queue_t* jus_q, NLIST_t* t_net, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	xid_bimp_universal(bwd_q, jus_q, t_net, var_info, n3v, f3v, XID_ONE, 1);
-}
+/* ------------------------------------------------------------------
+   エントリ
+   ------------------------------------------------------------------ */
 
-// -------------------------------------------------------------
-// EXOR / EXNOR
-// -------------------------------------------------------------
-static void xid_bimp_exor(Queue_t* bwd_q, Queue_t* jus_q, NLIST_t* t_net, XID_VAR_INFO* var_info, int n3v, int f3v) {
-	(void)jus_q; (void)n3v; (void)f3v;
-	for (size_t i = 0; i < t_net->n_in; ++i) {
-		NLIST_t* in_i = t_net->in[i];
-		XID_VAR_INFO* in_info = &var_info[in_i->n];
-		size_t current_tag = in_info->xid_tag;
-		if (current_tag == XID_FLAG_BOTH) { continue; }
-
-		_Bool updated = 0;
-
-		// XID_X の代わりにフラグを確認して、2値(正解値)を割り当てる
-		if (!(current_tag & XID_FLAG_NORMAL)) {
-			in_info->normal_3value = in_info->normal_2value;
-			current_tag |= XID_FLAG_NORMAL;
-			updated = 1;
-		}
-		if (!(current_tag & XID_FLAG_FAULT)) {
-			in_info->fault_3value = in_info->fault_2value;
-			current_tag |= XID_FLAG_FAULT;
-			updated = 1;
-		}
-
-		if (updated) {
-			in_info->xid_tag = current_tag;
-			enqueue(bwd_q, in_i);
-		}
-	}
-}
-
-// -------------------------------------------------------------
-// テーブルとエントリ
-// -------------------------------------------------------------
-static xid_bimp_func_t xid_bimp[MAX_GATE_TYPE] = { 0 };
-
-void init_xid_bimp_table(void) {
-	static _Bool initialized = 0;
-	if (initialized) return;
-	initialized = 1;
-
-	for (size_t i = 0; i < MAX_GATE_TYPE; ++i) xid_bimp[i] = xid_bimp_unsupported;
-	xid_bimp[IN_G] = xid_bimp_skip;
-	xid_bimp[BUF] = xid_bimp_buf;
-	xid_bimp[FOUT] = xid_bimp_buf;
-	xid_bimp[INV] = xid_bimp_inv;
-	xid_bimp[AND] = xid_bimp_and;
-	xid_bimp[NAND] = xid_bimp_nand;
-	xid_bimp[OR] = xid_bimp_or;
-	xid_bimp[NOR] = xid_bimp_nor;
-	xid_bimp[EXOR] = xid_bimp_exor;
-	xid_bimp[EXNOR] = xid_bimp_exor;
-}
-
-// in <- t_net 方向
-// t_netのn3v/f3vが{0,1}に決まっているとき、in方向のn3v/f3vを更新する
-void xid_backward_imp(Queue_t* bwd_q, Queue_t* jus_q, NLIST_t* t_net, XID_VAR_INFO* var_info, size_t fsig_id) {
-
-	size_t t_tag = var_info[t_net->n].xid_tag;
-	size_t valid_flags = t_tag & XID_FLAG_BOTH;
-
-	int n3v = (valid_flags & XID_FLAG_NORMAL) ? var_info[t_net->n].normal_3value : XID_X;
-	int f3v = (valid_flags & XID_FLAG_FAULT) ? var_info[t_net->n].fault_3value : XID_X;
+/* 入力 <- gate 方向
+   gate の正常値・故障値が {0,1} に決まっているとき、入力側の値を更新する。
+   fault_site_id: 故障サイトの net id。サイトの故障側3値は「縮退の公理」であって
+   駆動側から正当化される値ではないため、サイトを通る故障側の後方含意は遮断する。 */
+void xid_backward_imp(Queue_t* backward_queue, Queue_t* justify_queue, NLIST_t* gate,
+                      XID_VAR_INFO* var_info, size_t fault_site_id) {
+	int output_value[SIDE_COUNT] = {
+		xid_value_or_x(&var_info[gate->n], XID_FLAG_NORMAL),
+		xid_value_or_x(&var_info[gate->n], XID_FLAG_FAULT),
+	};
 
 	/* 故障サイトの故障側3値(=縮退値)は公理であり、駆動ゲートの入力から
 	   正当化される値ではない。これを通常の含意として逆伝搬すると、
 	   分岐故障でステムに偽の故障値が立ち、その前方含意が他経路の故障側
 	   要求を「偽正当化」して必要PIのcareビットを消す（FDP過大評価）。 */
-	if ((size_t)t_net->n == fsig_id) f3v = XID_X;
+	if ((size_t)gate->n == fault_site_id) { output_value[1] = XID_X; }
 
-	if (n3v == XID_X && f3v == XID_X) return; // 後方含意早期終了
+	if (output_value[0] == XID_X && output_value[1] == XID_X) { return; }  /* 伝搬するものがない */
 
-	(*xid_bimp[t_net->type])(bwd_q, jus_q, t_net, var_info, n3v, f3v);
+	switch (gate->type) {
+	case IN_G:
+		break;
+	case BUF:
+	case FOUT:
+		xid_assign_and_enqueue(backward_queue, gate->in[0], var_info, output_value[0], output_value[1]);
+		break;
+	case INV:
+		xid_assign_and_enqueue(backward_queue, gate->in[0], var_info,
+		                       xid_invert_value(output_value[0]), xid_invert_value(output_value[1]));
+		break;
+	case AND:   imply_backward_controlling_gate(backward_queue, justify_queue, gate, var_info, output_value, XID_ZERO, false); break;
+	case NAND:  imply_backward_controlling_gate(backward_queue, justify_queue, gate, var_info, output_value, XID_ZERO, true);  break;
+	case OR:    imply_backward_controlling_gate(backward_queue, justify_queue, gate, var_info, output_value, XID_ONE,  false); break;
+	case NOR:   imply_backward_controlling_gate(backward_queue, justify_queue, gate, var_info, output_value, XID_ONE,  true);  break;
+	case EXOR:
+	case EXNOR:
+		imply_backward_parity_gate(backward_queue, gate, var_info);
+		break;
+	default:
+		ERROR_PRINTF("Unsupported gate type in backward implication: (type)%" PRId8 "\n", gate->type);
+		DEBUG_ASSERT(0);
+	}
 }

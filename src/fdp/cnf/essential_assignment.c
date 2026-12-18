@@ -161,6 +161,36 @@ static void unique_sentization(CCaDiCaL* solver)
 }
 
 //-------------------------------------------------------------------------------------------------------------
+//  AND/NAND/OR/NOR の性質
+//  controlling_value : 制御値（AND/NAND=0, OR/NOR=1）。1入力でも制御値なら出力が決まる
+//  output_inverted   : 出力が反転しているか（NAND/NOR=true）
+//  制御値の入力がある → 出力は controlling_output_value
+//  全入力が非制御値   → 出力は non_controlling_output_value
+//-------------------------------------------------------------------------------------------------------------
+typedef struct {
+    int controlling_value;
+    int non_controlling_value;
+    int controlling_output_value;
+    int non_controlling_output_value;
+} ControllingGateTraits;
+
+static bool GetControllingGateTraits(int gate_type, ControllingGateTraits* traits)
+{
+    bool output_inverted;
+    switch (gate_type) {
+    case AND:  traits->controlling_value = 0; output_inverted = false; break;
+    case NAND: traits->controlling_value = 0; output_inverted = true;  break;
+    case OR:   traits->controlling_value = 1; output_inverted = false; break;
+    case NOR:  traits->controlling_value = 1; output_inverted = true;  break;
+    default:   return false;
+    }
+    traits->non_controlling_value = traits->controlling_value ^ 1;
+    traits->controlling_output_value     = output_inverted ? traits->non_controlling_value : traits->controlling_value;
+    traits->non_controlling_output_value = traits->controlling_output_value ^ 1;
+    return true;
+}
+
+//-------------------------------------------------------------------------------------------------------------
 //  back_implication
 //  出力の確定値から入力を推定する（後方含意）
 //  参考コードの INV/BUF/FOUT における in[i] → in[0] のバグを修正して移植
@@ -168,27 +198,17 @@ static void unique_sentization(CCaDiCaL* solver)
 static void back_implication(CCaDiCaL* solver, NLIST* t_net)
 {
     int val = t_net->logic_value;
+    ControllingGateTraits traits;
+
+    if (GetControllingGateTraits(t_net->type, &traits)) {
+        /* 出力が「全入力が非制御値」のときの値なら、全入力が非制御値に決まる */
+        if (val == traits.non_controlling_output_value)
+            for (int i = 0; i < t_net->n_in; i++)
+                assign_ea_value(solver, t_net->in[i], traits.non_controlling_value);
+        return;
+    }
+
     switch (t_net->type) {
-    case AND:
-        if (val == 1)
-            for (int i = 0; i < t_net->n_in; i++)
-                assign_ea_value(solver, t_net->in[i], 1);
-        break;
-    case OR:
-        if (val == 0)
-            for (int i = 0; i < t_net->n_in; i++)
-                assign_ea_value(solver, t_net->in[i], 0);
-        break;
-    case NAND:
-        if (val == 0)
-            for (int i = 0; i < t_net->n_in; i++)
-                assign_ea_value(solver, t_net->in[i], 1);
-        break;
-    case NOR:
-        if (val == 1)
-            for (int i = 0; i < t_net->n_in; i++)
-                assign_ea_value(solver, t_net->in[i], 0);
-        break;
     case INV:
         assign_ea_value(solver, t_net->in[0], val == 1 ? 0 : 1);
         break;
@@ -205,77 +225,48 @@ static void back_implication(CCaDiCaL* solver, NLIST* t_net)
 //  forward_implication
 //  入力の確定値から出力を推定する（前方含意）
 //-------------------------------------------------------------------------------------------------------------
+static void forward_implication_to_gate(CCaDiCaL* solver, NLIST* out)
+{
+    ControllingGateTraits traits;
+
+    if (GetControllingGateTraits(out->type, &traits)) {
+        int non_controlling_input_count = 0;
+        for (int j = 0; j < out->n_in; j++) {
+            const NLIST* input = out->in[j];
+            if (input->ea_flag == EA_DOWN) continue;  /* まだ値が決まっていない入力 */
+            if (input->logic_value == traits.controlling_value) {
+                assign_ea_value(solver, out, traits.controlling_output_value);
+                return;
+            }
+            if (input->logic_value == traits.non_controlling_value)
+                non_controlling_input_count++;
+        }
+        if (non_controlling_input_count == out->n_in)
+            assign_ea_value(solver, out, traits.non_controlling_output_value);
+        return;
+    }
+
+    switch (out->type) {
+    case INV:
+        if (out->in[0]->ea_flag != EA_DOWN)
+            assign_ea_value(solver, out, out->in[0]->logic_value == 0 ? 1 : 0);
+        break;
+    case BUF:
+    case FOUT:
+        if (out->in[0]->ea_flag != EA_DOWN)
+            assign_ea_value(solver, out, out->in[0]->logic_value);
+        break;
+    default:
+        break;
+    }
+}
+
 static void forward_implication(CCaDiCaL* solver, NLIST* t_net)
 {
     for (int i = 0; i < t_net->n_out; i++) {
         NLIST* out = t_net->out[i];
         if (out->ea_flag != EA_DOWN) continue;
-
-        int count = 0;
-        switch (out->type) {
-        case AND:
-            for (int j = 0; j < out->n_in; j++) {
-                if (out->in[j]->ea_flag != EA_DOWN && out->in[j]->logic_value == 0) {
-                    assign_ea_value(solver, out, 0);
-                    goto next_out;
-                }
-                if (out->in[j]->ea_flag != EA_DOWN && out->in[j]->logic_value == 1)
-                    count++;
-            }
-            if (count == out->n_in) assign_ea_value(solver, out, 1);
-            break;
-
-        case NAND:
-            for (int j = 0; j < out->n_in; j++) {
-                if (out->in[j]->ea_flag != EA_DOWN && out->in[j]->logic_value == 0) {
-                    assign_ea_value(solver, out, 1);
-                    goto next_out;
-                }
-                if (out->in[j]->ea_flag != EA_DOWN && out->in[j]->logic_value == 1)
-                    count++;
-            }
-            if (count == out->n_in) assign_ea_value(solver, out, 0);
-            break;
-
-        case OR:
-            for (int j = 0; j < out->n_in; j++) {
-                if (out->in[j]->ea_flag != EA_DOWN && out->in[j]->logic_value == 1) {
-                    assign_ea_value(solver, out, 1);
-                    goto next_out;
-                }
-                if (out->in[j]->ea_flag != EA_DOWN && out->in[j]->logic_value == 0)
-                    count++;
-            }
-            if (count == out->n_in) assign_ea_value(solver, out, 0);
-            break;
-
-        case NOR:
-            for (int j = 0; j < out->n_in; j++) {
-                if (out->in[j]->ea_flag != EA_DOWN && out->in[j]->logic_value == 1) {
-                    assign_ea_value(solver, out, 0);
-                    goto next_out;
-                }
-                if (out->in[j]->ea_flag != EA_DOWN && out->in[j]->logic_value == 0)
-                    count++;
-            }
-            if (count == out->n_in) assign_ea_value(solver, out, 1);
-            break;
-
-        case INV:
-            if (out->in[0]->ea_flag != EA_DOWN)
-                assign_ea_value(solver, out, out->in[0]->logic_value == 0 ? 1 : 0);
-            break;
-
-        case BUF:
-        case FOUT:
-            if (out->in[0]->ea_flag != EA_DOWN)
-                assign_ea_value(solver, out, out->in[0]->logic_value);
-            break;
-
-        default:
-            break;
-        }
-        next_out:;
+        forward_implication_to_gate(solver, out);
     }
 }
 

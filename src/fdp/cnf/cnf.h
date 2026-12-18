@@ -43,39 +43,9 @@ void AssigneVarsGC(
 	void
 );
 
-/** 正常回路の制約を作成する -AND */
-void CreateConsGC_AND(
-	NLIST* netptr			  /**< ネットリストへのポインタ */
-);
-
-/** 正常回路の制約を作成する -NAND */
-void CreateConsGC_NAND(
-	NLIST* netptr			  /**< ネットリストへのポインタ */
-);
-
-/** 正常回路の制約を作成する -OR */
-void CreateConsGC_OR(
-	NLIST* netptr			  /**< ネットリストへのポインタ */
-);
-
-/** 正常回路の制約を作成する -NOR */
-void CreateConsGC_NOR(
-	NLIST* netptr			  /**< ネットリストへのポインタ */
-);
-
-/** 正常回路の制約を作成する -XOR */
-void CreateConsGC_XOR(
-	NLIST* netptr			  /**< ネットリストへのポインタ */
-);
-
-/** 正常回路の制約を作成する -XNOR */
-void CreateConsGC_XNOR(
-	NLIST* netptr			  /**< ネットリストへのポインタ */
-);
-
 /** 故障回路の制約を作成する */
 bool CreateConsFC(
-	CCaDiCaL* solver,       // ★追加
+	CCaDiCaL* solver,
 	FNODE* target			  /**< 対象故障 */
 );
 
@@ -90,72 +60,24 @@ void CreateConsProp(
 	FNODE* target
 );
 
-/** 故障回路の制約を作成する -AND */
-void CreateConsFC_AND(
-	CCaDiCaL* solver,       // ★追加
-	NLIST* netptr			  /**< ネットリストへのポインタ */
-);
-
-/** 故障回路の制約を作成する -NAND */
-void CreateConsFC_NAND(
-	CCaDiCaL* solver,       // ★追加
-	NLIST* netptr			  /**< ネットリストへのポインタ */
-);
-
-/** 故障回路の制約を作成する -OR */
-void CreateConsFC_OR(
-	CCaDiCaL* solver,       // ★追加
-	NLIST* netptr		  /**< ネットリストへのポインタ */
-);
-
-/** 故障回路の制約を作成する -NOR */
-void CreateConsFC_NOR(
-	CCaDiCaL* solver,       // ★追加
-	NLIST* netptr		  /**< ネットリストへのポインタ */
-);
-
-/** 故障回路の制約を作成する -BUF */
-void CreateConsFC_BUF(
-	CCaDiCaL* solver,       // ★追加
-	NLIST* netptr			  /**< ネットリストへのポインタ */
-);
-
-/** 故障回路の制約を作成する -INV */
-void CreateConsFC_INV(
-	CCaDiCaL* solver,       // ★追加
-	NLIST* netptr		  /**< ネットリストへのポインタ */
-);
-
-/** 故障回路の制約を作成する -XOR */
-void CreateConsFC_XOR(
-	CCaDiCaL* solver,       // ★追加
-	NLIST* netptr			  /**< ネットリストへのポインタ */
-);
-
-/** 故障回路の制約を作成する -XNOR */
-void CreateConsFC_XNOR(
-	CCaDiCaL* solver,       // ★追加
-	NLIST* netptr		  /**< ネットリストへのポインタ */
-);
-
 /** 検出回路の制約を作成する */
 void CreateConsDC(
-	CCaDiCaL* solver,       // ★追加
+	CCaDiCaL* solver,
 	FNODE* target		  /**< 対象故障 */
 );
 
 /** 伝搬先外部出力を接続する制約を作成する */
 void CreateConsDC_XOR(
-	CCaDiCaL* solver     // ★追加
+	CCaDiCaL* solver
 );
 
 /** XOR出力を接続する制約を作成する */
 void CreateConsDC_OR(
-	CCaDiCaL* solver     // ★追加
+	CCaDiCaL* solver
 );
 
 /** 故障励起の制約を作成する */
 void CreateConsDC_FE(
-	CCaDiCaL* solver,       // ★追加
+	CCaDiCaL* solver,
 	FNODE* fnodeptr			  /**< 故障ノードへのポインタ */
 );

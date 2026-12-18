@@ -35,6 +35,12 @@ static double MonotonicSeconds(void)
     return (double)now.tv_sec + (double)now.tv_nsec * 1e-9;
 }
 
+/* clock() で測った開始時刻からのCPU経過秒 */
+static double CpuSecondsSince(clock_t start)
+{
+    return (double)(clock() - start) / CLOCKS_PER_SEC;
+}
+
 /* -limit 未指定（無制限）時のキューブ配列の初期容量 */
 #define CUBESET_DEFAULT_CAPACITY 30
 
@@ -72,7 +78,7 @@ static bool EmitFaultResult(FaultAnalysisContext* context, FNODE* target,
     WriteFaultResult(result_fp, &result);
     bool ok = WriteFaultCubes(cube_fp, &result, cubes);
     mpf_clear(result.density);
-    stats->bdd += (double)(clock() - start) / CLOCKS_PER_SEC;
+    stats->bdd += CpuSecondsSince(start);
     return ok;
 }
 
@@ -108,14 +114,13 @@ static bool AnalyzeOneFault(FNODE* target, FILE* result_fp, FILE* cube_fp,
     for (;;) {
         clock_t start = clock();
         int status = ccadical_solve(solver);
-        stats->cadical += (double)(clock() - start) / CLOCKS_PER_SEC;
+        stats->cadical += CpuSecondsSince(start);
 
         /* UNKNOWNではモデル参照・禁止節追加・結果出力を行わない。 */
         if (status != SAT_RESULT_SAT && status != SAT_RESULT_UNSAT) {
             fprintf(stderr, "ERROR: SAT solver returned UNKNOWN (status=%d) for %s %s; "
                     "no cube blocked or result written for this fault.\n",
                     status, target->name, FaultTypeName(target->type));
-            cubeset_free(&cubes);
             succeeded = false;
             break;
         }
@@ -128,24 +133,23 @@ static bool AnalyzeOneFault(FNODE* target, FILE* result_fp, FILE* cube_fp,
                              ((!unlimited && cubes.n >= opt.file.input.limit) || time_up);
 
             succeeded = EmitFaultResult(context, target, &cubes, limit_hit, result_fp, cube_fp, stats);
-            cubeset_free(&cubes);
             break;
         }
         start = clock();
         char* pattern = InlineXID(solver, target->netptr, target->exc_netptr);
-        stats->xid += (double)(clock() - start) / CLOCKS_PER_SEC;
+        stats->xid += CpuSecondsSince(start);
         /* SATモデルで検出できない（SATとXIDの不整合）ときは結果を出さずに異常終了する。 */
         if (!pattern) {
             fprintf(stderr, "ERROR: don't-care identification found no detecting output for %s %s; "
                     "no cube blocked or result written for this fault.\n",
                     target->name, FaultTypeName(target->type));
-            cubeset_free(&cubes);
             succeeded = false;
             break;
         }
         AddBlockingClauseFromCube(solver, pattern);
         cubeset_push(&cubes, pattern);
     }
+    cubeset_free(&cubes);
     ccadical_release(solver);
     return succeeded && !ferror(result_fp);
 }
@@ -213,7 +217,7 @@ bool AnalyzeFaultDensity(double* out_time_cadical, double* out_time_bdd,
         printf("Reading fault data...\n");
         clock_t start = clock();
         succeeded = ReadFault() == READ_OKAY;
-        time_read = (double)(clock() - start) / CLOCKS_PER_SEC;
+        time_read = CpuSecondsSince(start);
         printf("ReadFault: %.3f sec\n", time_read);
     }
     if (succeeded) succeeded = CreateConsGC();

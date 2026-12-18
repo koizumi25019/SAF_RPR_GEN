@@ -54,15 +54,14 @@ static int ComputeLevelOf(NLIST* net)
 		return -1;
 	}
 	net->level = -2;                                   // 探索中
-	int lev = 0;
+	int level = 0;
 	for (int j = 0; j < net->n_in; j++)
 	{
-		int c = ComputeLevelOf(net->in[j]);
-		if (c < 0) return -1;
-		c++;
-		if (c > lev) lev = c;
+		int level_of_input = ComputeLevelOf(net->in[j]);
+		if (level_of_input < 0) return -1;
+		if (level_of_input + 1 > level) level = level_of_input + 1;
 	}
-	return net->level = lev;
+	return net->level = level;
 }
 
 //*************************************************************************************************************
