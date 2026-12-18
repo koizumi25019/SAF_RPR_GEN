@@ -1,8 +1,7 @@
 # baselineの故障並列化
 
-baselineへverificationの常駐プロセス方式を移植した。
-最新baselineの故障順事前整列、BDD計算とCSV出力の分離を生かし、
-正常CNF限定と直接の`ccadical_add()`を維持する。対象は既存のSAF/XIDパイプライン。
+`-jobs N`で、故障を常駐プロセスへ動的配分して並列に計算する（Linux/WSL2）。
+故障順の事前整列、BDD計算とCSV出力の分離、直接の`ccadical_add()`は直列と共通。
 
 ## 設定とビルド
 
@@ -24,12 +23,7 @@ Linux/WSL2で動作する。最適な数はCPUコア数・メモリ・故障ご�
 設定ファイルの後に`-jobs 8`を指定すれば一時的に上書きできる。
 既存`.set`の出力先ディレクトリはあらかじめ作成しておく。
 
-正常CNFは対象出力TFIへ常時限定する。非限定モードは持たず、`FDP_NORMAL_SCOPE`は参照しない。
-EAも常時ONで、単位節の投入先をそのTFI内に限定する。EAの切替や`MDC_NOEA`参照は持たない。
-全PI・PI順・FDPの分母は維持する。`FDP_NORMAL_SCOPE_VALIDATE=1`による値照合は使用可能。
-
-故障間のキューブ流用は削除済み。直列・並列とも各故障を独立に計算する。
-旧`-dom_reuse`指定は設定から削除する。旧`MDC_NODOM`は参照しない。
+各故障は独立に計算し、故障間でキューブを共有しない。常時有効な設計は[実装とブランチ構成](architecture.md)を参照。
 
 ## レビューする順番
 
@@ -70,11 +64,7 @@ fork後、回路の可変フィールド・CNF・XIDのstatic作業領域は子�
 ソルバとキューブは故障ごとに解放、BDDマネージャはワーカーの終了時に解放する。
 親が出力・集計を担当し、正常終了でも失敗でも起動した子をすべて回収する。
 
-直列・並列とも、標準出力に`Progress >> 完了故障数/全対象故障数`を同じ行で表示する。
-1故障の処理が終わるたびに更新・フラッシュし、並列では親が結果を受信した故障数を使う。
-キューブ上限で打ち切った故障も処理済みとして数える（CSVの`complete`とは別）。
-CLI/.setの`-progress on|off`で切り替える。既定onで、読み込み順で後の指定が有効。
-OFF時は進捗の出力とフラッシュを省略する。
+進捗表示（`-progress`）は[設定の詳細](options.md#進捗表示--progress-onoff)を参照。並列では親が結果を受信した故障数を使う。
 
 ## 時間の読み方
 
@@ -86,7 +76,7 @@ CaDiCaL・BDD・Don't careの内訳も全ワーカー分のCPU秒。
 
 ## 回帰検証
 
-対象出力TFIへの変更前baseline `52bb7ac`を基準にする。既存のCTestも実行する。
+変更前baseline `52bb7ac`を基準にする。ビルドと一時出力は`build/fault_pool_checks/`へ隔離する。
 
 ```bash
 ctest --test-dir build --output-on-failure
@@ -94,35 +84,14 @@ python3 tests/fault_pool_build.py --checker
 python3 tests/fault_pool_check.py --reference build/fault_pool_checks/main_reference
 ```
 
-9小回路とs5378_Cの直列・4並列CSVを、等価故障・行順を含めて比較する。
-範囲変更でキューブ選択が変わり得るため、変更前とは代表故障の完全FDP（上限付きは両方完了した故障のFDP）を比較する。
-旧版のNAND/NORの等価故障出力には極性の誤りがあるため、等価故障はCTestの`fault_equivalence`で独立に検証する。
-c17の既知FDP、Debug/Release、空故障、ワーカー数の上限調整、
-`.set`/CLI設定、I/O失敗、子のSIGKILL、親のSIGTERMを確認する。
-ビルドと一時出力は`build/fault_pool_checks/`へ隔離する。
+- 9小回路とs5378_Cの直列・4並列CSVを、等価故障・行順を含めて比較する。
+  変更前とは、代表故障の完全FDP（上限付きは両方完了した故障のFDP）を比較する。
+- 旧版のNAND/NORの等価故障出力には極性の誤りがあるため、等価故障はCTestの`fault_equivalence`で独立に検証する。
+- c17の既知FDP、Debug/Release、空故障、ワーカー数の上限調整、`.set`/CLI設定、I/O失敗、子のSIGKILL、親のSIGTERMも確認する。
+- 独立GT検証は`--capture <main_capture> --checker <check_covers>`を追加する。
+  `main_capture`は保存処理を挿入した検証用コピーで、出荷バイナリには保存処理を入れない。
+  `check_covers`は`verification`ブランチの`verification/normal_scope/baseline_migration/`にある独立検証器を使う。
 
-独立GT検証は`--capture <main_capture> --checker <check_covers>`を追加して実行する。
-`main_capture`は保存処理を挿入した検証用コピーであり、出荷バイナリには保存処理を入れない。
-`check_covers`はverificationの`verification/normal_scope/baseline_migration/`にある
-元回路の全検出関数から被覆を照合する独立検証器を使う。
-実際に生成したキューブの健全性と完了被覆の一致を確認し、通常バイナリとのCSV一致も確認する。
-現行の検証結果は[output_tfi_scope_results.json](output_tfi_scope_results.json)。
-常駐並列化を移植した当時の記録は[fault_parallel_results.json](fault_parallel_results.json)。
-s5378の時間測定は30キューブ上限。未完了故障のFDPは下界で、全故障の完全列挙ではない。
-
-## 常駐並列化移植時の結果（06d1297）
-
-9小回路とs5378_Cの移植前・直列・4並列CSVは、等価故障・行順を含め全バイト一致。
-c17の既知FDP、Debug/Release、設定・I/O失敗・中断・ワーカー回収も通過した。
-c17（22代表故障）、s208_C（215）、s5378_C（4,551）の実生成キューブを独立GTで照合し、
-非健全被覆0件・完了被覆の不一致0件でALL VERIFIED。
-
-s5378_C・limit30・流用off・Release・CPUクォータ2コア相当、各1回の外部単調時計測定:
-
-| ワーカー数 | 実経過時間 | 合計CPU時間 |
-|---:|---:|---:|
-| 1 | 42.723秒 | 42.668秒 |
-| 4 | 31.274秒 | 62.401秒 |
-
-この単回測定で1.37倍。両条件とも完了故障数は1,572件。
-中央値ではなく、WSL実機の倍率を保証する値ではない。全故障の完全列挙時間でもない。
+結果は[fault_parallel_results.json](fault_parallel_results.json)と[output_tfi_scope_results.json](output_tfi_scope_results.json)に保存してある。
+s5378_C・limit30での測定は、1ワーカー42.7秒に対し4ワーカー31.3秒（各1回、2コア相当のクォータ）で、
+倍率を保証する値ではなく、全故障の完全列挙時間でもない。

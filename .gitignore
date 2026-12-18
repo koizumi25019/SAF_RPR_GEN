@@ -1,6 +1,5 @@
 # CMake・C/C++のビルド成果物
 /build/
-/old_code/
 [Dd]ebug/
 [Dd]ebugPublic/
 [Rr]elease/
@@ -14,27 +13,6 @@ bld/
 [Bb]in/
 [Oo]bj/
 [Oo]ut/
-
-# Visual C++の個人設定・中間ファイル（共有する.vscode/設定は対象外）
-.vs/
-ipch/
-*.suo
-*.user
-*.userosscache
-*.sln.docstates
-*.obj
-*.iobj
-*.pch
-*.pdb
-*.ipdb
-*.ilk
-*.aps
-*.ncb
-*.opendb
-*.opensdf
-*.sdf
-*.VC.db
-*.VC.VC.opendb
 
 # Python・開発ツールのキャッシュ
 __pycache__/
@@ -59,27 +37,8 @@ node_modules/
 *.pkl
 *.pptx
 
-# ASGブランチから切り替えた後に残る生成物
-/ASG/**/output/
-/ASG/src/main/*.txt
-/ASG/build/*.txt
-/ASG/ASG/input/necessary/
-/ASG/ASG/tools/scip/*.dll
-/ASG/ASG/tools/scip/*.exe
-
-# verificationブランチのビルド・実行結果
-/verification/**/build/
-/verification/**/runs/
-/verification/**/vendor/
-/verification/**/*.csv
-# 比較表などの実験記録はGit管理する。
-!/verification/**/results/*.csv
-# 過去に巨大化した生成物は、上のresults例外より後で除外する。
-/verification/gt_bdd/results/g14.fdp.csv
-
 # ローカル配置の外部ツールとWindowsのダウンロード付加情報
 # CaDiCaLの生成物はexternal/cadical/.gitignoreで管理する。
-/external/hall/
 *:Zone.Identifier
 
 # SAF/TDFの実験結果はログ・キューブを含めてGit管理する。

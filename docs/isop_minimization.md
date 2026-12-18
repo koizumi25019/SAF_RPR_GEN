@@ -6,7 +6,7 @@
 記述の確からしさを次の印で区別する。
 
 - **【論文】** 添付論文（Minato, IEICE Trans. Fundamentals, E76-A(6), 967-973, 1993）に書かれている内容。
-- **【実測】** 本リポジトリの既存出力に対して、この資料の付録Aのツールで実際に計算した結果。
+- **【実測】** 本リポジトリの既存出力に対して、試験ツール（`Cudd_zddIsop`を呼ぶ約110行のCプログラム。この資料の旧版の付録AがGitの履歴にある）で実際に計算した結果。
 - **【推論】** 資料の筆者（Claude）が根拠から導いた見解。確かめていない。
 - **【未確認】** 試していない、または確認できていない事項。
 
@@ -17,7 +17,7 @@
 - 【実測】`output/saf/limit300/cube/b15` の列挙完了883故障で、積項数が**126,960本 → 27,045本（21.3%）**、リテラル数が19.7%になった。全件で、ISOPが元の関数と一致することをBDDで確認した。
 - ただしこの対象は「キューブが300本以下で列挙が完了した、FDPの小さい故障」であり、本題である**生成回数が非常に多い故障ではない**。そこで同じ割合になるかは【未確認】。
 - ISOPの積項数は真の最小値の**上界**である。「生成回数が積項数よりずっと多い」ことは改善余地の証拠になるが、「ほぼ同じ」でも改善不可とは言い切れない。
-- 実装は `-isop` オプションとして `src/isop/` に追加した（既定OFF、`-cube` が必須）。FDP計算が全故障終わった後に、保存済みキューブのディレクトリを1ファイルずつ読む独立した処理である（§5.0）。
+- 実装は `-isop` オプションとして `src/isop/` に追加した（既定OFF、`-cube` が必須）。FDP計算が全故障終わった後に、保存済みキューブのディレクトリを1ファイルずつ読む独立した処理である（§5.0）。詳細は§5。
 
 ## 1. 背景と目的
 
@@ -175,7 +175,7 @@ ISOPに渡すのは、**列挙済みキューブの和集合 f**（その故障�
 
 ### 4.1 試験の内容
 
-付録Aのツール `isop_probe.c`（約110行）を作り、既存の保存キューブに適用した。
+試験ツール `isop_probe.c`（約110行。現在は`src/isop/`の実装に置き換わり、元のソースはこの資料の旧版の付録Aにあり、Gitの履歴から読める）を作り、既存の保存キューブに適用した。
 
 1. 保存キューブ（0/1/X）を1本ずつBDD化してORで束ね、f を作る。
 2. BDD変数をsifting（並べ替え）で縮め、ZDDの変数順をBDDのレベル順に合わせる。
@@ -255,84 +255,22 @@ ISOPに渡すのは、**列挙済みキューブの和集合 f**（その故障�
 全故障で返ったBDDが元の関数と一致した（不一致時は失敗として終了する）。逐次で約41秒だった。
 c17aのFDP CSVは `-isop` の有無で変わらず、`tests/expected/saf/c17a_result.csv` と一致した。
 
-以降の§5.1〜5.3は、実装前の検討記録である。
+### 5.1 設計の判断
 
-### 5.1 方針
+- 本番バイナリに研究用の計測・検証フックを混ぜない方針（[AGENTS.md](../AGENTS.md)）に従い、`-isop`は
+  FDP計算の後に保存済みキューブを読む独立した処理にした（`analysis.c`・共有BDDマネージャには触れない）。
+- 列挙直後に本体内で計算する案は、並列時に結果を親へ送る経路が要り変更が大きいので採らなかった。
+  共有マネージャは自動並べ替えが有効でZDD変数順を合わせ直す必要があるため、専用の`DdManager`を使う。
+- 既存のFDP CSV（`net_name,f_type,fdp`）は変えず、ISOPは別ファイルに出す。
 
-`CLAUDE.md` の方針により、**本番バイナリに研究用の計測・検証フックを混ぜない**。
-したがって、まず本体に触らない独立ツールとして作る（案A）。本体内で処理したい場合は
-`verification` ブランチ側で行う（案B）。
+### 5.2 突き合わせ解析（案・未実装）
 
-### 5.2 案A：独立ツール（推奨）
+「余分なキューブ」を特定する解析の方針。生成キューブ c と ISOP積項 p について、
 
-`src/` は変更しない。保存済みの `-cube` 出力を読む。
-
-**追加するファイル**
-
-| ファイル | 内容 |
-|---|---|
-| `tools/isop/isop_tool.c` | 付録Aを元にした本体。下記の拡張を含める |
-| `tests/isop_tool_check.py` | c17aでツールを動かして結果を照合する回帰テスト |
-| `docs/isop_minimization.md` | この資料 |
-
-**変更するファイル**
-
-| ファイル | 変更 |
-|---|---|
-| `CMakeLists.txt` | `option(FDP_BUILD_ISOP_TOOL OFF)` を追加し、ONのときだけ `isop_tool`（`cudd gmp m` をリンク）を作る。`main_release`・`main_debug` の `SOURCES` には入れない |
-| `docs/testing.md` | ISOPツールの検証手順を1段落追記 |
-| `README.md` | 詳細資料へのリンクを1行追加 |
-
-**付録Aからの拡張点**
-
-1. 入力数 `n_pi` は引数ではなく、`-cube` ディレクトリの管理ファイル `.fdp-cube-output` の `# inputs` から読む（TDFは展開後のPI数になるため、取り違えを避ける）。
-2. 故障名は、ファイル名ではなく1行目（信号名＋タブ＋故障種別）から取る（ファイル名は`%HH`で符号化されている）。
-3. 結果をCSVで出す。`output/{saf,tdf}/<条件>/isop/` に保存する（`CLAUDE.md` の出力先規約に合わせる）。
-   列の案：`net_name,f_type,cube_cnt,isop_cnt,lit_in,lit_isop,support,bdd_nodes,zdd_nodes,sec,status`
-   （`status` は `ok` / `incomplete_input` / `timeout` など）。
-4. 時間制限（BDDの肥大対策）を入れ、超えたら `timeout` として続行する。
-5. 任意で、ISOPの積項を `0/1/X` のテキストやPLA形式で保存する（Espressoなどへ渡すため）。
-
-**回帰テスト（案）**
-
-- c17aで本体を `-cube` つきで実行し、ISOPツールを通す。
-- ISOPのminterm数 ÷ 2^n が、FDP CSVの `fdp` に一致することを確かめる。
-- `isop_cnt ≤ cube_cnt` を確かめる。
-- 期待値は実行結果で上書きしない（`CLAUDE.md`）。結果は新しい出力先に保存する。
-
-**生成回数の多い故障への適用**
-
-- `-limit` を省略（無制限）して全列挙し、`-cube` で保存する。`-cube_fdp_max` で低FDPの故障に絞れる。
-- ツールはキューブを1本ずつ読んでBDDに足すので、メモリはキューブ数ではなくBDDの大きさで決まる。ただしテキストのサイズ（1本485文字×本数）が大きくなる点は注意が必要。
-
-### 5.3 案B：本体内で計算する（`verification` ブランチ向け）
-
-保存を介さず、列挙直後に計算する案。変更点は次のとおり。
-
-| 箇所 | 変更 |
-|---|---|
-| `src/fdp/bdd/isop.c`・`isop.h`（新規） | `RunISOP(DdManager*, int nvars, const CubeSet*, IsopStats*)` を実装する。f を作る処理は `RunBDD()` の `parseCube` と同等 |
-| `src/fdp/analysis.c:53` `EmitFaultResult()` | `RunBDD()` の後で `RunISOP()` を呼び、`IsopStats` を出力へ渡す |
-| `src/fdp/analysis.c:79-81` | 共有の `bdd_manager` は `Cudd_AutodynEnable(..., CUDD_REORDER_SIFT)` で自動並べ替えが有効。ISOPの直前に、ZDD変数順をBDDのレベル順へ合わせ直す必要がある（付録Aの `Cudd_zddShuffleHeap` の処理）。または、ISOP専用に新しいマネージャを使う（付録Aの方式。こちらが単純） |
-| `src/fdp/worker_pool.c` | 並列時、ワーカーの `IsopStats` を親へ送る経路が必要（CSVの行と同様に、故障順を保って親が書く） |
-| `CMakeLists.txt` | `isop.c` を `verification` 用のターゲットだけに登録する |
-
-注意：
-
-- 共有マネージャは `Cudd_Init(0, 0, ...)` で変数が遅延生成される。`Cudd_zddVarsFromBddVars(m, 2)` はBDD変数が揃ってから呼ぶ必要がある。
-- 並列出力の経路を足すため、案Aより変更が大きい。まず案Aで知見を得てから検討するのがよい。
-- 既存のFDP CSV（`net_name,f_type,fdp`）は変えない。ISOPは別ファイルに出す。
-
-### 5.4 突き合わせ解析（案・未実装）
-
-ケース1の「余分なキューブ」を特定する解析。実装していないため、方針のみ示す。
-
-1. 生成キューブ c と ISOP積項 p について、`c ⊆ p`（p が持つ全リテラルを c も持つ）かを調べる。リテラル比較だけで判定できる。
-2. 各 p に包含される c の本数を数える。本数が多い p は「同じ素項が細かく割れている」ことを示す。
-3. c が持ち、p が持たないリテラルを、PIごとに集計する。集計が多いPIは「XIDが落としきれていない入力」の候補になる。
-4. どの p にも単独では含まれない c は、複数の素項にまたがって覆われている。件数を数える。
-
-この集計が、「どのようなテストキューブの求め方に改めるか」を考える材料になる【推論】。
+1. `c ⊆ p`（p のリテラルを c がすべて持つ）かをリテラル比較で調べ、各 p に包含される c の本数を数える。
+   本数が多い p は「同じ素項が細かく割れている」ことを示す。
+2. c が持ち p が持たないリテラルをPIごとに集計する。多いPIは「XIDが落としきれていない入力」の候補になる【推論】。
+3. どの p にも単独では含まれない c（複数の素項にまたがって覆われるもの）の件数を数える。
 
 ## 6. 注意点と未確認事項
 
@@ -342,134 +280,7 @@ c17aのFDP CSVは `-isop` の有無で変わらず、`tests/expected/saf/c17a_re
 - **CUDDの実装元**: `cuddZddIsop.c` の作者はIn-Ho Moonで、ソースにMinato論文の引用は見当たらない。論文のアルゴリズムと同じ区間 [L,U] 形の再帰である点は確認したが、論文の実装そのものではない。
 - **Espresso・厳密最小化との比較は未実施**: ISOPが真の最小にどれだけ近いかは、小さい故障で比較する必要がある。
 
-## 付録A：試験ツールのソース
-
-次の手順でビルドして使う（リポジトリ直下から。`libcudd.a` は同梱のものを使う）。
-
-```bash
-gcc -O2 -Wall -fcommon \
-  -I external/cudd -I external/cudd/cudd -I external/cudd/util -I external/cudd/mtr -I external/cudd/epd \
-  -o isop_probe isop_probe.c -Lexternal/cudd/cudd/.libs -lcudd -lm
-
-# 入力数は .fdp-cube-output の「# inputs」の値
-./isop_probe 485 output/saf/limit300/cube/b15/U7284_sa1_cube.txt
-./isop_probe -v 485 <cubefile>      # ISOPの積項(0/1/X)も表示
-```
-
-```c
-/* isop_probe.c : 保存済みテストキューブ(-cube出力)のISOP(素項冗長でない積和形)を求めて比較する。
- *
- * 使い方: isop_probe [-v] [-nosift] <n_pi> <cubefile>...
- *   -v       ISOPの積項を 0/1/X 文字列で標準出力へ出す
- *   -nosift  BDD変数の並べ替え(sifting)を行わない
- * 出力列: file cubes isop lit_in lit_isop supp bddNode zddNode sec
- *   cubes/lit_in  : 入力キューブの本数/リテラル数, isop/lit_isop : ISOPの積項数/リテラル数
- *   supp          : 関数が実際に依存するPIの数, bddNode/zddNode : BDD/ZDDのノード数
- * 完了(complete)のファイルだけを扱う。未完了は関数が不完全なので対象外。 */
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <time.h>
-#include "cudd.h"
-
-static double now(void) {
-    struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
-    return t.tv_sec + t.tv_nsec * 1e-9;
-}
-
-/* '0'/'1'/'X' 文字列(長さn)を積項のBDDにする */
-static DdNode* cube_bdd(DdManager* m, const char* s, int n, long* lits) {
-    DdNode* c = Cudd_ReadOne(m); Cudd_Ref(c);
-    for (int i = 0; i < n; i++) {
-        if (s[i] == 'X' || s[i] == '-') continue;
-        DdNode* v = Cudd_bddIthVar(m, i);
-        DdNode* l = (s[i] == '1') ? v : Cudd_Not(v);
-        DdNode* t = Cudd_bddAnd(m, c, l); Cudd_Ref(t);
-        Cudd_RecursiveDeref(m, c); c = t; (*lits)++;
-    }
-    return c;
-}
-
-int main(int argc, char** argv) {
-    int verbose = 0, sift = 1, a = 1;
-    for (; a < argc && argv[a][0] == '-'; a++) {
-        if (!strcmp(argv[a], "-v")) verbose = 1;
-        else if (!strcmp(argv[a], "-nosift")) sift = 0;
-    }
-    if (argc - a < 2) { fprintf(stderr, "usage: %s [-v] [-nosift] n_pi files...\n", argv[0]); return 1; }
-    int n = atoi(argv[a++]);
-
-    for (; a < argc; a++) {
-        FILE* fp = fopen(argv[a], "r");
-        if (!fp) { perror(argv[a]); continue; }
-        /* ファイルごとに新しいマネージャを作る(ZDDの変数順をBDDと確実に揃えるため) */
-        DdManager* m = Cudd_Init(n, 2 * n, CUDD_UNIQUE_SLOTS, CUDD_CACHE_SLOTS, 0);
-        Cudd_zddVarsFromBddVars(m, 2);          /* 変数i: ZDD変数2i=正リテラル, 2i+1=負リテラル */
-
-        char* line = NULL; size_t cap = 0; int ln = 0, complete = 0, cubes = 0;
-        long lit_in = 0;
-        DdNode* f = Cudd_ReadLogicZero(m); Cudd_Ref(f);
-        while (getline(&line, &cap, fp) > 0) {
-            ln++;
-            line[strcspn(line, "\r\n")] = 0;
-            if (ln == 2) { complete = !strcmp(line, "complete"); continue; }
-            if (ln < 3 || (int)strlen(line) != n) continue;
-            DdNode* c = cube_bdd(m, line, n, &lit_in);
-            DdNode* t = Cudd_bddOr(m, f, c); Cudd_Ref(t);
-            Cudd_RecursiveDeref(m, f); Cudd_RecursiveDeref(m, c); f = t; cubes++;
-        }
-        fclose(fp); free(line);
-        const char* base = strrchr(argv[a], '/'); base = base ? base + 1 : argv[a];
-        if (!complete) { Cudd_RecursiveDeref(m, f); Cudd_Quit(m); continue; }
-
-        double t0 = now();
-        if (sift) {
-            Cudd_ReduceHeap(m, CUDD_REORDER_SIFT, 0);
-            /* ZDDの変数順をBDDのレベル順に合わせる(ISOPの前提) */
-            int* zp = malloc(sizeof(int) * 2 * n);
-            for (int i = 0; i < n; i++) {
-                int lv = Cudd_ReadPerm(m, i);
-                zp[2 * lv] = 2 * i; zp[2 * lv + 1] = 2 * i + 1;
-            }
-            Cudd_zddShuffleHeap(m, zp); free(zp);
-        }
-        DdNode* z = NULL;
-        DdNode* g = Cudd_zddIsop(m, f, f, &z);  /* L=U=f : ドントケアなしのISOP */
-        if (!g) { fprintf(stderr, "isop failed: %s\n", base); return 1; }
-        Cudd_Ref(g); Cudd_Ref(z);
-        double dt = now() - t0;
-        if (g != f) { printf("MISMATCH(bdd) %s\n", base); return 2; }
-
-        /* 積項を取り出し、文字列から作り直したBDDが f と一致することも確かめる */
-        int isop_cubes = 0; long lit_isop = 0;
-        DdNode* back = Cudd_ReadLogicZero(m); Cudd_Ref(back);
-        char* str = malloc(n + 1);
-        DdGen* gen; int* path;
-        Cudd_zddForeachPath(m, z, gen, path) {
-            for (int i = 0; i < n; i++)
-                str[i] = path[2 * i] == 1 ? '1' : path[2 * i + 1] == 1 ? '0' : 'X';
-            str[n] = 0;
-            if (verbose) printf("%s\n", str);
-            DdNode* c = cube_bdd(m, str, n, &lit_isop);
-            DdNode* t = Cudd_bddOr(m, back, c); Cudd_Ref(t);
-            Cudd_RecursiveDeref(m, back); Cudd_RecursiveDeref(m, c); back = t;
-            isop_cubes++;
-        }
-        free(str);
-        if (back != f) { printf("MISMATCH(cubes) %s\n", base); return 3; }
-
-        printf("%-44.44s %7d %7d %8ld %8ld %5d %8d %8d %7.3f\n",
-               base, cubes, isop_cubes, lit_in, lit_isop,
-               Cudd_SupportSize(m, f), Cudd_DagSize(f), Cudd_zddDagSize(z), dt);
-        Cudd_RecursiveDeref(m, back); Cudd_RecursiveDeref(m, f);
-        Cudd_RecursiveDeref(m, g); Cudd_RecursiveDerefZdd(m, z);
-        Cudd_Quit(m);
-    }
-    return 0;
-}
-```
-
-## 付録B：参考文献
+## 参考文献
 
 - Minato, S., "Fast Generation of Prime-Irredundant Covers from Binary Decision Diagrams," IEICE Trans. Fundamentals, E76-A(6), pp. 967-973, 1993.
 - Morreale, E., "Recursive Operators for Prime Implicant and Irredundant Normal Form Determination," IEEE Trans. Comput., C-19(6), pp. 504-509, 1970.

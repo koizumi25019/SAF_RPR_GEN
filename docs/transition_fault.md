@@ -1,16 +1,13 @@
 # LOC方式の遷移故障
 
-baseline `4aa06c7` へ verification `bf8faa8c` のTDFモデルを移植した。
-baselineのSAT→XID→BDD、直接のCaDiCaL呼出し、常時EA、故障単位並列、確率計算とCSV出力の分離を維持する。
+SAFと同じSAT→XID→BDDのパイプラインで、LOC方式の遷移故障（TDF）のFDPを求める。
 
 ## モデルの指定と実行
 
 CLIと `.set` の両方で `-tdf` / `-saf` を指定できる。省略時はSAF。
 引数と `.set` は読み込み順に反映し、後に現れた指定を使う。
 
-回路は `input/circuit/saf/` に組合せ回路（SAF用）、`input/circuit/tdf/` にDFF入り順序回路（TDF用）を置く。
-故障リストも `input/fault/{saf,tdf}/`、実行設定も `input/config/{saf,tdf}/` に分ける。
-以下のTDF用設定は `input/config/tdf/`、同梱TDF故障リストは `input/fault/tdf/` にある。
+回路・故障リスト・設定は `input/{circuit,fault,config}/{saf,tdf}/` に分かれている（[README](../README.md)）。
 ディレクトリ名ではモデルを切り替えないため、TDF用 `.set` には `-tdf` を明記する。
 
 ```text
@@ -60,29 +57,18 @@ SAF・TDFとも故障間のキューブ流用は行わず、直列・並列で�
 ## 検証の再現
 
 ```bash
-cmake -S . -B build
-cmake --build build -j2
-ctest --test-dir build --output-on-failure
-# baselineだけを取得したcloneでは、隔離検証器のソースを先に取得
-git fetch origin verification
+ctest --test-dir build --output-on-failure   # tdf_model を含む
+# 独立検証器のソースを取得していない clone では、先に git fetch origin verification
 python3 tests/fault_pool_build.py --checker
 python3 tests/tdf_check.py --binary build/main_release --debug build/main_debug \
     --capture build/fault_pool_checks/main_capture
 python3 tests/tdf_medium_check.py
 ```
 
-`tests/tdf_check.py` は元Verilogを独立に読み、全入力について1時刻目・FF引継ぎ・2時刻目故障注入・
-PPO観測を2値シミュレーションする。本体CNF/SAT/BDDや時間展開ネットリストを参照値に使わない。
-s27は128入力、s208は524,288入力。小回路はPI直結FF、同じ信号を受ける複数FF、BUF/INV、
-XOR/XNOR、POのみへ伝搬する故障を含む。全CSV行（等価故障を含む）のFDPを照合する。
-capture版では生成した全キューブの全X展開の健全性と、検出集合の完全被覆を照合する。
-直列/4並列/Debug/Release、故障リスト明示/自動、モデル指定・不正入力、既定SAFのc17ゴールデンも確認する。
-
-`tests/tdf_medium_check.py` はs5378の既存150故障サンプル・limit30について、直列/4並列の全CSV一致、
-verificationとの両方完了したFDP一致、実キューブの独立BDD照合を行う。
-検証器とcaptureフックは隔離ビルドだけに入り、出荷バイナリには入らない。
-
-結果は `build/tdf_checks/results.json` と `build/tdf_medium_checks/results.json`、
-保存した結果は `docs/transition_fault_results.json` を参照。
-SAF回帰は移植前の `4aa06c7` を別バイナリにして、既存の `tests/fault_pool_check.py` で比較した。
-中規模の上限付き検証は全故障の完全列挙を保証するものではない。
+- `tdf_check.py`は元Verilogを独立に読み、全入力について1時刻目・FF引継ぎ・2時刻目故障注入・PPO観測を
+  2値シミュレーションし、全CSV行（等価故障を含む）のFDPを照合する。本体のCNF/SAT/BDDや時間展開ネットリストは参照値に使わない。
+  s27は128入力、s208は524,288入力。capture版では生成した全キューブの全X展開の健全性と完全被覆も確認する。
+- `tdf_medium_check.py`はs5378の既存150故障サンプル（limit30）について、直列/4並列のCSV一致、
+  verificationとの完了済みFDP一致、実キューブの独立BDD照合を行う。上限付きなので全故障の完全列挙は保証しない。
+- 検証器とcaptureフックは隔離ビルドだけに入り、出荷バイナリには入らない。
+- 結果は[transition_fault_results.json](transition_fault_results.json)に保存してある。

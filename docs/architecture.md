@@ -76,10 +76,8 @@ flowchart TD
    2^n_pi で割った確率を 8192 ビット精度の `mpf_t` に返す。一時ファイル・10進整数文字列は使わない。
    CSV は `WriteFaultResult(fp, &result)`（`src/io/fault_csv.c`）に分離し、`FaultResult` に
    対象・キューブ数・完了状態・確率をまとめる。確率の文字列化は故障ごとに1回だけ行い、等価故障にも流用する。
-   CSVは`net_name,f_type,cube_cnt,complete,fdp,rep_net_name,rep_f_type`の7列。
+   CSVの列と等価故障の行の扱いは[README](../README.md)を参照する。
    回路構造を再探索せず、等価メンバー一覧から全行を一度ずつ出力する。
-   代表以外の`cube_cnt`・`complete`は空欄とし、末尾2列が代表を示す。
-   代表の計算が未完了の場合も同じ下界を共有し、完了状態は代表行から確認する。
 5. **後処理**：ソルバ・キューブ集合を解放する。各故障は1回だけ処理し、故障間で検出状態を共有しない。
 
 補助モジュール：`src/netlist/netlist.c`（回路グラフ：`nl[]`, `pi[]`, `n_net`, `n_pi`、ゲート種別 `AND/OR/INV/...`）、
@@ -95,59 +93,21 @@ flowchart TD
 ## ブランチ構成（baseline / verification）
 
 - **`baseline`（このブランチ）** — 本番パイプラインのみ。`analysis.c` は SAT→XID→BDD の
-  本体処理だけを持ち、検証・研究用のコード（`gt_verify.c`/`cube_trend.c`/`experiment.c` や
-  `verification/` ディレクトリ）は含まない。
-- **`verification`** — 上記に加えて検証・研究系を全部入りで保持するブランチ。GT_BDD 厳密検証器、
-  キューブ傾向観察(CUBE_TREND)、研究フック(MAXDC/MAXHAM/DIVPO 等)、外部XID比較(XID_EXTERNAL)、
-  X率計測(XSTAT)、および `verification/` 配下の実験記録・SUMMARY 群はこちらにある。
+  本体処理だけを持ち、検証・研究用のコードは含まない。
+- **`verification`** — baseline に検証・研究系を加えたブランチ。GT_BDD 厳密検証器、
+  キューブ傾向観察、研究フック（MAXDC/MAXHAM/DIVPO 等）、外部XID比較、X率計測、
+  `verification/` 配下の実験記録・調査メモはこちらにある。
   **検証・厳密照合をしたいときは `verification` を使う。**
 
-キューブの故障間流用と支配関係解析は削除済み。`-dom_reuse`は受け付けず、
-旧`MDC_NODOM`環境変数は参照しない。流用専用のCSV列・集計も持たない。
-EAは常時ON。`-ea`の切替は持たず、旧`MDC_NOEA`は参照しない。
-Dチェーン（故障伝搬制約）も常時生成し、旧`MDC_NOPROP`環境変数は参照しない。
+## 常時有効な設計と廃止した機能
 
-## 正常CNFの範囲限定（常時有効）
+- 各故障を独立に計算し、故障間でキューブを流用しない（`-dom_reuse`・支配関係解析は削除済み）。
+- EAとDチェーン（故障伝搬制約）は常時ON。正常CNFは対象出力のTFIに常に限定する
+  （[正常CNFの範囲限定](normal_cnf_scope.md)）。
+- 旧環境変数 `MDC_NODOM`・`MDC_NOEA`・`MDC_NOPROP`・`FDP_NORMAL_SCOPE` は参照しない。
 
-正常CNFは、故障TFO内の観測点（SAFはPO、TDFは2時刻目PPO）の全TFIをソルバへ投入する。
-TDFでは1時刻目の励起に必要なTFIも保持する。
-EAより前に範囲を確定し、EAの単位節はその範囲内の信号にだけ追加する。EAの推論自体は全回路で行う。
-参考: Eggersglüß et al., DDECS 2012, Section II-B / Fig. 2。XIDの検出先も対象POにそろえる。
-サイド入力の生成回路もPIまで残す。故障モデルの `ccadical_add()` は直接呼び出しのまま。
-XIDの正常値は必要PIから論理シミュレーションで復元し、範囲外PIは0補完後に明示的にXにする。
-XIDの前方含意も範囲内のネットに限定する（キューブは変わらない）。
-XID用の正常値シミュレーション・作業領域の初期化・故障シミュレーションも範囲内のネットだけで行う。
-範囲内のゲート一覧は故障ごとに1回作り、キューブごとにはその一覧だけを計算する。
-全PI・`n_pi`・FDP分母・CSV形式は維持する。
-正常CNFを限定しないモードは持たない。`FDP_NORMAL_SCOPE`は参照しない。
-`FDP_NORMAL_SCOPE_VALIDATE=1` は保持範囲の値照合。
-ログに`Normal CNF Scope: on (affected-output TFI)`と`Essential Assignment: on`を記録する。
-詳細は[正常CNFの範囲限定](normal_cnf_scope.md)、検証結果は`docs/output_tfi_scope_results.json`。
-CMakeのDebug/Release両方へ `normal_scope.c` / `normal_scope_values.c` を登録済み。
+## 関連資料
 
-## 故障単位の常駐プロセス並列化
-
-`.set`またはCLIの`-jobs N`で、故障を常駐プロセスへ動的配分する（Linux/WSL2）。
-回路・正常CNF・既存の故障順を親で一度準備し、各子がCNF→SAT→XID→BDD・FDPを担当する。
-既存`InitTargetOrder()`の整列結果を`CopyTargetOrder()`で複製して配分する。
-`AnalyzeOneFault()`は直列・並列で共通。BDD計算とCSV出力の分離、直接の`ccadical_add()`を維持する。
-並列では親だけが実ファイルを書き、故障の完了順によらず既存のCSV順を保つ。
-任意指定の`-cube <directory>`は`io/cube_text.c`で保存条件を満たす計算対象故障だけをテキスト化する。
-既定では完了・FDP>0のみ。`-cube_include_incomplete on`なら未完了も含める。
-個別ファイルは「信号名＋タブ＋故障種別」「complete/incomplete」「キューブ列」の順。
-キューブ解放前の集合を使い、等価故障への展開は行わない。並列ではCSVとともに保存対象の文字列だけを親へ送り、
-同じ故障順で出力する。保存を省略した場合はキューブ用のメモリストリームを作らない。
-`CubeOutput`は親の出力先と管理ファイル用の共通情報を持ち、`WriteCubeFile()`が1故障につき1ファイルを保存する。
-入力順序と実験条件は`.fdp-cube-output`だけに記録する。
-直列でも1故障のテキストをメモリストリームに作り、保存後すぐ解放する。
-信号名はファイル名用に符号化する。管理マーカー付きのディレクトリのみ再利用し、前回の予約名の故障ファイルを消す。
-直列・並列とも故障間でキューブを共有しない。正常CNFの限定化は常時有効。
-
-ログの`Time`は実経過秒、`CPU Time`は親＋全子のCPU秒を合計する。
-ワーカー異常終了・親の中断・出力失敗は非ゼロ終了し、子をすべて回収する。
-詳しいレビュー案内と使い方は[故障単位の並列化](fault_parallel.md)、検証結果は`docs/fault_parallel_results.json`。
-既存CTestに加え、変更前baselineとのCSV比較は`tests/fault_pool_check.py`。
-Debug/Release、変更前52bb7acと、出荷バイナリへ検証コードを入れないcapture版は`tests/fault_pool_build.py`で作る。
-`--checker`でverificationのbf8faa8から独立検証器も隔離ビルドする。
-直列・並列のCSV一致と、変更前に対する代表故障の完全FDP（上限付きでは両方完了した故障のFDP）を比較する。
-旧版のNAND/NOR等価故障出力には極性の誤りがあるため、等価故障は`fault_equivalence`で独立に検証する。
+- 故障単位の並列実行（`-jobs`）：[fault_parallel.md](fault_parallel.md)
+- 故障別キューブの保存（`-cube`）：[options.md](options.md)。実装は `io/cube_text.c`
+- 検証手順：[testing.md](testing.md)
