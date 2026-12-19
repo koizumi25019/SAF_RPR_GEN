@@ -20,6 +20,7 @@
 #include "io/cube_text.h"
 #include "io/file.h"
 #include "fdp/xid/XID.h"
+#include "fdp/core/core_dc.h"
 #include "fdp/cnf/normal_scope.h"
 #include "fdp/worker_pool.h"
 
@@ -109,6 +110,8 @@ static bool AnalyzeOneFault(FNODE* target, FILE* result_fp, FILE* cube_fp,
     CubeSet cubes;
     cubeset_init(&cubes, opt.file.input.limit > 0 ? opt.file.input.limit : CUBESET_DEFAULT_CAPACITY);
 
+    /* -dc_method core のときだけ、最初のSATの後に作る「検出しない」オラクル */
+    CCaDiCaL* oracle = NULL;
     bool succeeded = true;
     bool unlimited = opt.file.input.limit <= 0;
     for (;;) {
@@ -136,9 +139,15 @@ static bool AnalyzeOneFault(FNODE* target, FILE* result_fp, FILE* cube_fp,
             break;
         }
         start = clock();
-        char* pattern = InlineXID(solver, target->netptr, target->exc_netptr);
+        char* pattern = NULL;
+        if (opt.dc_method == DC_CORE) {
+            if (!oracle) oracle = CoreOracleBuild(target);
+            if (oracle) pattern = CoreGeneralize(solver, oracle);
+        } else {
+            pattern = InlineXID(solver, target->netptr, target->exc_netptr);
+        }
         stats->xid += CpuSecondsSince(start);
-        /* SATモデルで検出できない（SATとXIDの不整合）ときは結果を出さずに異常終了する。 */
+        /* SATモデルで検出できない（SATとオラクル・XIDの不整合）ときは結果を出さずに異常終了する。 */
         if (!pattern) {
             fprintf(stderr, "ERROR: don't-care identification found no detecting output for %s %s; "
                     "no cube blocked or result written for this fault.\n",
@@ -150,6 +159,7 @@ static bool AnalyzeOneFault(FNODE* target, FILE* result_fp, FILE* cube_fp,
         cubeset_push(&cubes, pattern);
     }
     cubeset_free(&cubes);
+    if (oracle) ccadical_release(oracle);
     ccadical_release(solver);
     return succeeded && !ferror(result_fp);
 }

@@ -96,7 +96,7 @@ static bool SetCubeFDPMax(const char* value)
 static bool IsRuntimeOption(const char* name)
 {
     return strcmp(name, "-jobs") == 0 || strcmp(name, "-progress") == 0 ||
-           strcmp(name, "-abort_time") == 0;
+           strcmp(name, "-abort_time") == 0 || strcmp(name, "-dc_method") == 0;
 }
 
 static bool SetRuntimeOption(const char* name, const char* value)
@@ -110,6 +110,12 @@ static bool SetRuntimeOption(const char* name, const char* value)
             return true;
         }
         fprintf(stderr, "COMMAND ERROR: -jobs requires an integer 1..256\n");
+        return false;
+    }
+    if (strcmp(name, "-dc_method") == 0) {
+        if (value && strcmp(value, "xid") == 0)  { opt.dc_method = DC_XID;  return true; }
+        if (value && strcmp(value, "core") == 0) { opt.dc_method = DC_CORE; return true; }
+        fprintf(stderr, "COMMAND ERROR: -dc_method requires xid|core\n");
         return false;
     }
     if (strcmp(name, "-abort_time") == 0) {
@@ -254,6 +260,7 @@ void OPTinit(
     opt.jobs = 1;
     opt.progress = YES;
     opt.abort_time = 0.0;
+    opt.dc_method = DC_XID;
     opt.fault_model = FM_SAF;
     opt.cube_fdp_max_text = NULL;
     opt.cube_include_incomplete = false;

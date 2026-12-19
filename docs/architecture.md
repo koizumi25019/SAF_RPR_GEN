@@ -4,7 +4,7 @@
 
 `src/main.c` は起動と全体制御、`cli/` は設定、`netlist/` は回路、`fault/` は故障の管理を担う。
 `fdp/analysis.c` が処理を進め、`fdp/context.c` が解析用状態の初期化、`fdp/worker_pool.c` が並列実行を担う。
-`fdp/cnf/`・`fdp/xid/`・`fdp/bdd/` が各計算段階、`io/` がCSV・ログ出力、`common/` が共通処理を持つ。
+`fdp/cnf/`・`fdp/xid/`・`fdp/core/`・`fdp/bdd/` が各計算段階、`io/` がCSV・ログ出力、`common/` が共通処理を持つ。
 `coverage/` は`-calc_f`指定時だけ、書き出し済みのFDP CSVから故障検出率Fを求める後処理で、
 FDP計算の内部状態には依存しない（[calc F](calc_f.md)）。
 SAFとTDFは共通のパイプラインを使い、ソースをモデル別に二重化しない。
@@ -69,6 +69,8 @@ flowchart TD
    UNKNOWN（CaDiCaL の戻り値 0）ではモデル参照・禁止節追加・対象故障の結果出力をせず、
    エラー表示と資源解放後に終了コード 1 で異常終了する。これは `verification` から派生した
    `feature/paper-core` の `src/fdp/paper_core.c` と同じ異常終了方針で、完了済み故障の CSV 行は保持する。
+   `-dc_method core`（SAFのみ）のときは `InlineXID` の代わりに `fdp/core/core_dc.c` が、
+   最初のSATの後に作る「検出しない」オラクルのUNSAT coreでキューブを作る（[設定の詳細](options.md)）。
    SAT モデルの故障シミュレーションで検出する観測点が見つからない場合（SAT と XID の不整合）も、
    全 X のキューブを作らず `InlineXID` が NULL を返し、同じ方針で異常終了する。
 4. **FDP 算出・出力**：`RunBDD(gbm, n_pi, &cubes, density)`（`src/fdp/bdd/probability.c`）が

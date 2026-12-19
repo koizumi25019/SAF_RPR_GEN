@@ -29,6 +29,12 @@ static bool PrepareCircuitForFaultModel(void)
 		return false;
 	}
 
+	if (opt.dc_method == DC_CORE && opt.fault_model == FM_TDF)
+	{
+		printf("\n	COMMAND ERROR: -dc_method core は SAF のみ対応です。\n\n");
+		return false;
+	}
+
 	/** TDF モード：順序回路（DFF入り）を LOC 方式の2時刻展開に組み替える */
 	if (opt.fault_model == FM_TDF)
 	{

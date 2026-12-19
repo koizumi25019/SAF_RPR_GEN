@@ -31,6 +31,7 @@ set(SOURCES
     src/netlist/netlist.c
     src/netlist/expand_tdf.c
     src/cli/options.c
+    src/fdp/core/core_dc.c
     src/fdp/xid/xid_adapter.c
     src/fdp/xid/XID.c
     src/fdp/xid/xid_fsim.c
@@ -132,6 +133,10 @@ if(BUILD_TESTING)
         add_test(NAME isop COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_SOURCE_DIR}/tests/isop_check.py
             --binary $<TARGET_FILE:main_release> --debug $<TARGET_FILE:main_debug>)
+        add_test(NAME core_dc COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_SOURCE_DIR}/tests/core_dc_check.py
+            --binary $<TARGET_FILE:main_release> --debug $<TARGET_FILE:main_debug>)
+        set_tests_properties(core_dc PROPERTIES TIMEOUT 300)
         add_test(NAME tdf_model COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_SOURCE_DIR}/tests/tdf_check.py
             --binary $<TARGET_FILE:main_release> --debug $<TARGET_FILE:main_debug>

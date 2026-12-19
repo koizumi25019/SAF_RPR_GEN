@@ -7,7 +7,7 @@
 #include "fdp/cnf/normal_scope.h"
 
 /* 正常ゲートの定義（外部入力は consgc を持たない）のうち、対象出力TFI内のものを投入する。 */
-static void LoadNormalDefinition(CCaDiCaL *solver) {
+void LoadNormalDefinition(CCaDiCaL *solver) {
     for (int i = 0; i < n_net; i++) {
         if (nl[i].consgc == NULL) continue;
         if (!NormalScopeRequiredNet(i)) continue;

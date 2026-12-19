@@ -19,6 +19,10 @@
 #define FM_SAF 0
 #define FM_TDF 1  /**< LOC: PI shared between frames; DFF state captured from frame 1 */
 
+/** ドントケア判定の方式（-dc_method） */
+#define DC_XID  0  /**< 3値シミュレーションによる XID（既定） */
+#define DC_CORE 1  /**< UNSAT core による判定（SAFのみ） */
+
 /** -abort_time に指定できる最小の上限（秒）。0は無制限 */
 #define ABORT_TIME_MIN_SECONDS 1.0
 
@@ -67,6 +71,7 @@ typedef struct Option
     mpf_t cube_fdp_max; /**< 指定時のみ初期化。FDPと同じ精度で比較する */
     bool cube_include_incomplete; /**< 未完了のキューブも保存する（既定false） */
     CoverageConfig coverage; /**< -calc_f* 指定時のみ有効（calc F） */
+    int dc_method; /**< -dc_method xid|core、既定xid */
     bool isop; /**< -isop: 保存したキューブのISOPを求める（-cube が必要。既定false） */
 }
 OPTION;

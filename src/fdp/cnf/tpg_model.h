@@ -14,3 +14,8 @@ bool WriteTPGModel(
 	CCaDiCaL *solver,
 	FNODE* target			  /**< 対象故障 */
 );
+
+/** 対象出力のTFI内にある正常ゲートの定義節をソルバへ投入する（NormalScopeBuild の後で呼ぶ） */
+void LoadNormalDefinition(
+	CCaDiCaL *solver
+);
