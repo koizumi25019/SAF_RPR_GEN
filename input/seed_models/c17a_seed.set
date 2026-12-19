@@ -1,0 +1,6 @@
+-net ../input/circuit/saf/c17a.v
+-seed_model ../input/seed_models/c17a_lfsr100.seed
+-fdp ../output/saf/seed_limit30/fdp/c17a_seed_fdp.csv
+-log ../output/saf/seed_limit30/log/c17a_seed_log.txt
+-cube_analysis ../output/saf/seed_limit30/seeds/c17a_seeds.csv
+-limit 30

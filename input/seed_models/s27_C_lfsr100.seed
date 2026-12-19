@@ -1,0 +1,5 @@
+bits 100
+feedback 63 100
+zero exclude
+taps xor_tap/tap_ps100_c4_s5_exact4.txt
+scan scan_chain/s27_C_sc.txt

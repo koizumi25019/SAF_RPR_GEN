@@ -31,6 +31,7 @@
 /** 入力ファイル構造体 */
 typedef struct Input_File
 {
+	char* seed_model;
 	char* net;				  /**< ネットリストファイル */
 	char* fault;			  /**< 故障リストファイル */
     char* equiv;           /**< SAFの追加等価ペア（net/0,net/1） */
@@ -41,6 +42,7 @@ INPUT;
 /** 出力ファイル構造体 */
 typedef struct Output_File
 {
+	char* seed_csv;
 	char* log;			      /**< ログファイル */
 	char* fdp;                /**< fdp結果ファイル */
     char* cube;               /**< 故障別テストキューブの出力ディレクトリ（省略時は保存しない） */

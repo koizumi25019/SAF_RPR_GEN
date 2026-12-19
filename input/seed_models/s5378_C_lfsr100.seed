@@ -1,0 +1,5 @@
+bits 100
+feedback 63 100
+zero exclude
+taps xor_tap/tap_ps100_c32_s7_k4.txt
+scan scan_chain/s5378_C_sc_32.txt

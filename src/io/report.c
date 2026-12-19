@@ -40,7 +40,9 @@ static void WriteReport(
     fprintf(fp, "//  Targets Before External Equivalence       : %d\n", equivalence->targets_before_external);
     fprintf(fp, "//  Targets After External Equivalence        : %d\n", equivalence->targets_after_external);
     fprintf(fp, "//  Number of Output Faults                   : %d\n", equivalence->output_faults);
-    fprintf(fp, "//  Don't-care Method                         : XID\n");
+    if (opt.file.input.seed_model)
+        fprintf(fp, "//  Seed model                                : %s\n", opt.file.input.seed_model);
+    fprintf(fp, "//  Don't-care Method                         : %s\n", opt.file.input.seed_model ? "off" : "XID");
     fprintf(fp, "//  Fault Workers                             : %d\n", FaultPoolWorkers());
     fprintf(fp, "//  CPU Accounting                            : parent + all worker processes\n");
     fprintf(fp, "//  Time                                      : %.3f sec\n", wall_time);

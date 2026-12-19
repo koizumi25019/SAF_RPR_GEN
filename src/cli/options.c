@@ -16,7 +16,8 @@
 
 static bool IsPathOption(const char* name)
 {
-    return strcmp(name, "-net") == 0 || strcmp(name, "-fault") == 0 || strcmp(name, "-equiv") == 0 ||
+    return strcmp(name, "-seed_model") == 0 || strcmp(name, "-cube_analysis") == 0 ||
+           strcmp(name, "-net") == 0 || strcmp(name, "-fault") == 0 || strcmp(name, "-equiv") == 0 ||
            strcmp(name, "-log") == 0 || strcmp(name, "-fdp") == 0 ||
            strcmp(name, "-cube") == 0 || strcmp(name, "-set") == 0;
 }
@@ -168,6 +169,8 @@ static bool ApplyOption(const char* name, const char* value, bool from_set_file)
     if (strcmp(name, "-saf") == 0)   { opt.fault_model = FM_SAF; return OPT_OKAY; }
     if (strcmp(name, "-tdf") == 0)   { opt.fault_model = FM_TDF; return OPT_OKAY; }
 
+    if (strcmp(name, "-seed_model") == 0) { ReplaceString(&opt.file.input.seed_model, value); return OPT_OKAY; }
+    if (strcmp(name, "-cube_analysis") == 0) { ReplaceString(&opt.file.output.seed_csv, value); return OPT_OKAY; }
     if (strcmp(name, "-net") == 0)   { ReplaceString(&opt.file.input.net, value);    return OPT_OKAY; }
     if (strcmp(name, "-fault") == 0) { ReplaceString(&opt.file.input.fault, value);  return OPT_OKAY; }
     if (strcmp(name, "-equiv") == 0) { ReplaceString(&opt.file.input.equiv, value);  return OPT_OKAY; }
@@ -201,6 +204,15 @@ bool OPT(
 		return OPT_ERROR;
 	}
 
+    if (opt.file.output.seed_csv && !opt.file.input.seed_model) {
+        fprintf(stderr, "COMMAND ERROR: -cube_analysis requires -seed_model\n");
+        return OPT_ERROR;
+    }
+    if (opt.file.input.seed_model && (opt.fault_model != FM_SAF || opt.file.output.cube ||
+        opt.isop || opt.coverage.enabled || opt.cube_fdp_max_text || opt.cube_include_incomplete)) {
+        fprintf(stderr, "COMMAND ERROR: -seed_model supports SAF only, without cube, ISOP or coverage options\n");
+        return OPT_ERROR;
+    }
     if (opt.isop && !opt.file.output.cube) {
         fprintf(stderr, "COMMAND ERROR: -isop requires -cube <directory>\n");
         return OPT_ERROR;
@@ -217,9 +229,10 @@ bool OPT(
         fprintf(stderr, "COMMAND ERROR: cannot allocate ISOP output path\n");
         return OPT_ERROR;
     }
-    const char* inputs[] = {opt.file.input.net, opt.file.input.fault, opt.file.input.equiv};
+    const char* inputs[] = {opt.file.input.net, opt.file.input.fault, opt.file.input.equiv,
+                            opt.file.input.seed_model};
     const char* outputs[] = {opt.file.output.fdp, opt.file.output.log, opt.file.output.cube,
-                             opt.coverage.output, isop_path};
+                             opt.coverage.output, isop_path, opt.file.output.seed_csv};
     for (size_t i = 0; i < sizeof(outputs) / sizeof(outputs[0]); i++) {
         for (size_t j = 0; j < sizeof(inputs) / sizeof(inputs[0]); j++) {
             if (SamePath(outputs[i], inputs[j])) {
@@ -273,6 +286,8 @@ void OPTinitFile(
 )
 {
 	opt.file.input.fault		 = FILE_NOSET;
+    opt.file.input.seed_model = FILE_NOSET;
+    opt.file.output.seed_csv = FILE_NOSET;
     opt.file.input.equiv = FILE_NOSET;
 	opt.file.input.net			 = FILE_NOSET;
 	opt.file.input.limit          = 0;

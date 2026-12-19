@@ -12,7 +12,8 @@ typedef struct FaultResult
     int cube_cnt;
     bool complete;
     mpf_t density;
+    mpz_srcptr seed_count, seed_space;
 } FaultResult;
 
-/** 代表故障と等価故障の結果を、代表故障を示す2列を含む7列のCSVで出力する。 */
+/** 代表故障と等価故障の結果を、代表故障を示す2列を含むCSVで出力する。 */
 void WriteFaultResult(FILE* fp, const FaultResult* result);

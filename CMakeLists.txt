@@ -12,6 +12,8 @@ set(SOURCES
     src/fdp/bdd/probability.c
     src/fdp/cnf/essential_assignment.c
     src/fdp/analysis.c
+    src/fdp/seed_model.c
+    src/fdp/seed_detection_prob.c
     src/fdp/worker_pool.c
     src/io/fault_csv.c
     src/io/cube_text.c
@@ -103,6 +105,8 @@ if(BUILD_TESTING)
 
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
+        add_test(NAME seed_model COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_SOURCE_DIR}/tests/seed_model/verify.py --binary $<TARGET_FILE:main_release>)
         add_test(NAME fault_equivalence COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_SOURCE_DIR}/tests/fault_equivalence_check.py
             --binary $<TARGET_FILE:main_release> --debug $<TARGET_FILE:main_debug>)

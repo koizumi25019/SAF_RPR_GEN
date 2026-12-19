@@ -4,6 +4,7 @@ Claude CodeとCodexで共通の指針。`CLAUDE.md`はこのファイルを取�
 
 - 利用方法・ディレクトリ構成は [README.md](README.md)、設定項目の詳細は [docs/options.md](docs/options.md) を参照する。
 - 本体の設計とブランチの役割は [docs/architecture.md](docs/architecture.md) を参照する。
+- ASGのシード列挙、入力仕様、独立検証、レビュー観点は [docs/asg_seed_model.md](docs/asg_seed_model.md) を参照する。
 - LOCの励起条件・観測点・確率の定義は [docs/transition_fault.md](docs/transition_fault.md) を参照する。
 - 検証手順は [docs/testing.md](docs/testing.md)、期待値の条件は [tests/expected/saf/README.md](tests/expected/saf/README.md) を参照する。
 - 挙動が変わりうる変更では、ビルドとCTestを実行し、c17aのFDPを既知の期待値と照合する。

@@ -4,6 +4,7 @@
 
 /** 親プロセス専用。出力先と管理ファイル用の共通情報を保持する。 */
 typedef struct {
+    FILE* seed_csv;
     const char* directory;
     char* header;
     size_t header_size;

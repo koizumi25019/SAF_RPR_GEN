@@ -8,6 +8,7 @@
 #include "ccadical.h"
 #include "fdp/cnf/tpg_model.h"
 #include "fdp/analysis.h"
+#include "fdp/seed_model.h"
 #include "fdp/context.h"
 #include "fault/fault_list.h"
 #include "fault/equivalence.h"
@@ -49,6 +50,7 @@ static double CpuSecondsSince(clock_t start)
  */
 typedef struct {
     DdManager* bdd_manager;
+    const SeedModel* seed_model;
 } FaultAnalysisContext;
 
 static void AddBlockingClauseFromCube(CCaDiCaL* solver, const char* cube)
@@ -89,7 +91,7 @@ static bool AnalyzeOneFault(FNODE* target, FILE* result_fp, FILE* cube_fp,
                             FaultStats* stats, void* opaque)
 {
     FaultAnalysisContext* context = opaque;
-    if (!context->bdd_manager) {
+    if (!context->seed_model && !context->bdd_manager) {
         context->bdd_manager = Cudd_Init(0, 0, CUDD_UNIQUE_SLOTS, CUDD_CACHE_SLOTS, 0);
         if (!context->bdd_manager) return false;
         Cudd_AutodynEnable(context->bdd_manager, CUDD_REORDER_SIFT);
@@ -104,6 +106,13 @@ static bool AnalyzeOneFault(FNODE* target, FILE* result_fp, FILE* cube_fp,
     if (!WriteTPGModel(solver, target)) {
         ccadical_release(solver);
         return false;
+    }
+
+    if (context->seed_model) {
+        bool ok = EnumerateSeeds(context->seed_model, solver, fault_start, target,
+                                 result_fp, cube_fp, &stats->cadical);
+        ccadical_release(solver);
+        return ok;
     }
 
     CubeSet cubes;
@@ -207,8 +216,7 @@ bool AnalyzeFaultDensity(double* out_time_cadical, double* out_time_bdd,
     FILE* result_fp = NULL;
     CubeOutput cube_output = {0};
     CubeOutput* cubes = opt.file.output.cube ? &cube_output : NULL;
-    fileOpen(&result_fp, opt.file.output.fdp, "w");
-    fprintf(result_fp, "net_name,f_type,cube_cnt,complete,fdp,rep_net_name,rep_f_type\n");
+    SeedModel model = {0};
     FaultAnalysisContext context = {0};
     FaultStats stats = {0};
     bool succeeded = InitGlobalVars() == INIT_OKAY;
@@ -222,7 +230,21 @@ bool AnalyzeFaultDensity(double* out_time_cadical, double* out_time_bdd,
     }
     if (succeeded) succeeded = CreateConsGC();
     if (succeeded) succeeded = InitTargetOrder();
+    if (succeeded && opt.file.input.seed_model) {
+        succeeded = SeedModelRead(&model, opt.file.input.seed_model);
+        if (succeeded) context.seed_model = &model;
+    }
     if (succeeded && cubes) succeeded = InitCubeOutput(cubes, opt.file.output.cube);
+    if (succeeded) {
+        fileOpen(&result_fp, opt.file.output.fdp, "w");
+        fprintf(result_fp, "net_name,f_type,cube_cnt,complete,fdp,rep_net_name,rep_f_type%s\n",
+                context.seed_model ? ",seed_count,seed_space" : "");
+        if (opt.file.output.seed_csv) {
+            cubes = &cube_output;
+            fileOpen(&cubes->seed_csv, opt.file.output.seed_csv, "w");
+            fprintf(cubes->seed_csv, "net_name,f_type,seed\n");
+        }
+    }
 
     /* 準備後にforkし、各故障を独立して処理する。 */
     if (succeeded) {
@@ -231,7 +253,9 @@ bool AnalyzeFaultDensity(double* out_time_cadical, double* out_time_bdd,
     if (opt.jobs == 1) FinishFaultAnalysis(&context);
     FreeTargetOrder();
     FreeFaultEquivalence();
-    if (fclose(result_fp) != 0) succeeded = false;
+    if (context.seed_model) SeedModelFree(&model);
+    if (cube_output.seed_csv && fclose(cube_output.seed_csv) != 0) succeeded = false;
+    if (result_fp && fclose(result_fp) != 0) succeeded = false;
     FreeCubeOutput(&cube_output);
     if (!succeeded) return AFD_ERROR;
 

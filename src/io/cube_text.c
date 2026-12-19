@@ -161,6 +161,7 @@ void FreeCubeOutput(CubeOutput* output)
 bool WriteCubeFile(const CubeOutput* output, const FNODE* fault, const char* text, size_t size)
 {
     if (!size) return true;
+    if (output->seed_csv) return fwrite(text, 1, size, output->seed_csv) == size;
     char* name = CubeFilename(fault);
     char* path = name ? JoinPath(output->directory, name) : NULL;
     FILE* fp = path ? fopen(path, "w") : NULL;
