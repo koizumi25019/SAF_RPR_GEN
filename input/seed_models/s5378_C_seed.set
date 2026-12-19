@@ -2,5 +2,5 @@
 -seed_model ../input/seed_models/s5378_C_lfsr100.seed
 -fdp ../output/saf/seed_limit30/fdp/s5378_C_seed_fdp.csv
 -log ../output/saf/seed_limit30/log/s5378_C_seed_log.txt
--cube_analysis ../output/saf/seed_limit30/seeds/s5378_C_seeds.csv
+-seed_cube ../output/saf/seed_limit30/seeds/s5378_C_seeds.csv
 -limit 30

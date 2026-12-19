@@ -16,10 +16,10 @@
 
 static bool IsPathOption(const char* name)
 {
-    return strcmp(name, "-seed_model") == 0 || strcmp(name, "-cube_analysis") == 0 ||
+    return strcmp(name, "-seed_model") == 0 || strcmp(name, "-seed_cube") == 0 ||
            strcmp(name, "-net") == 0 || strcmp(name, "-fault") == 0 || strcmp(name, "-equiv") == 0 ||
            strcmp(name, "-log") == 0 || strcmp(name, "-fdp") == 0 ||
-           strcmp(name, "-cube") == 0 || strcmp(name, "-set") == 0;
+           strcmp(name, "-test_cube") == 0 || strcmp(name, "-set") == 0;
 }
 
 /* 値を参照する前に確認する。負のlimitは無制限の指定として受け付ける。 */
@@ -97,7 +97,7 @@ static bool SetCubeFDPMax(const char* value)
 static bool IsRuntimeOption(const char* name)
 {
     return strcmp(name, "-jobs") == 0 || strcmp(name, "-progress") == 0 ||
-           strcmp(name, "-abort_time") == 0;
+           strcmp(name, "-abort_time") == 0 || strcmp(name, "-solver_timeout") == 0;
 }
 
 static bool SetRuntimeOption(const char* name, const char* value)
@@ -124,6 +124,18 @@ static bool SetRuntimeOption(const char* name, const char* value)
             return true;
         }
         fprintf(stderr, "COMMAND ERROR: -abort_time requires 0 (unlimited) or seconds >= 1\n");
+        return false;
+    }
+    if (strcmp(name, "-solver_timeout") == 0) {
+        char* end = NULL;
+        errno = 0;
+        double seconds = value ? strtod(value, &end) : -1.0;
+        /* 0は無制限。0より大きい有限値はCPU秒（小数可）。 */
+        if (value && *value && end != value && !*end && !errno && isfinite(seconds) && seconds >= 0.0) {
+            opt.solver_timeout = seconds;
+            return true;
+        }
+        fprintf(stderr, "COMMAND ERROR: -solver_timeout requires 0 (unlimited) or CPU seconds > 0\n");
         return false;
     }
     bool progress_enabled;
@@ -170,13 +182,13 @@ static bool ApplyOption(const char* name, const char* value, bool from_set_file)
     if (strcmp(name, "-tdf") == 0)   { opt.fault_model = FM_TDF; return OPT_OKAY; }
 
     if (strcmp(name, "-seed_model") == 0) { ReplaceString(&opt.file.input.seed_model, value); return OPT_OKAY; }
-    if (strcmp(name, "-cube_analysis") == 0) { ReplaceString(&opt.file.output.seed_csv, value); return OPT_OKAY; }
+    if (strcmp(name, "-seed_cube") == 0) { ReplaceString(&opt.file.output.seed_csv, value); return OPT_OKAY; }
     if (strcmp(name, "-net") == 0)   { ReplaceString(&opt.file.input.net, value);    return OPT_OKAY; }
     if (strcmp(name, "-fault") == 0) { ReplaceString(&opt.file.input.fault, value);  return OPT_OKAY; }
     if (strcmp(name, "-equiv") == 0) { ReplaceString(&opt.file.input.equiv, value);  return OPT_OKAY; }
     if (strcmp(name, "-log") == 0)   { ReplaceString(&opt.file.output.log, value);   return OPT_OKAY; }
     if (strcmp(name, "-fdp") == 0)   { ReplaceString(&opt.file.output.fdp, value);   return OPT_OKAY; }
-    if (strcmp(name, "-cube") == 0)  { ReplaceString(&opt.file.output.cube, value);  return OPT_OKAY; }
+    if (strcmp(name, "-test_cube") == 0)  { ReplaceString(&opt.file.output.cube, value);  return OPT_OKAY; }
 
     if (strcmp(name, "-set") == 0 && !from_set_file) return OPTread((char*)value);
 
@@ -205,7 +217,11 @@ bool OPT(
 	}
 
     if (opt.file.output.seed_csv && !opt.file.input.seed_model) {
-        fprintf(stderr, "COMMAND ERROR: -cube_analysis requires -seed_model\n");
+        fprintf(stderr, "COMMAND ERROR: -seed_cube requires -seed_model\n");
+        return OPT_ERROR;
+    }
+    if (opt.solver_timeout > 0.0 && !opt.file.input.seed_model) {
+        fprintf(stderr, "COMMAND ERROR: -solver_timeout requires -seed_model\n");
         return OPT_ERROR;
     }
     if (opt.file.input.seed_model && (opt.fault_model != FM_SAF || opt.file.output.cube ||
@@ -214,7 +230,7 @@ bool OPT(
         return OPT_ERROR;
     }
     if (opt.isop && !opt.file.output.cube) {
-        fprintf(stderr, "COMMAND ERROR: -isop requires -cube <directory>\n");
+        fprintf(stderr, "COMMAND ERROR: -isop requires -test_cube <directory>\n");
         return OPT_ERROR;
     }
     if (opt.file.input.equiv && opt.fault_model != FM_SAF) {
@@ -267,6 +283,7 @@ void OPTinit(
     opt.jobs = 1;
     opt.progress = YES;
     opt.abort_time = 0.0;
+    opt.solver_timeout = 0.0;
     opt.fault_model = FM_SAF;
     opt.cube_fdp_max_text = NULL;
     opt.cube_include_incomplete = false;

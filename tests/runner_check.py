@@ -76,7 +76,7 @@ def main():
             ROOT / 'tests/expected/saf/c17a_result.csv')
         config = root / 'input/config/saf/c17a.set'
         with config.open('a') as stream:
-            stream.write('\n-cube ../output/saf/full/cube/c17a\n')
+            stream.write('\n-test_cube ../output/saf/full/cube/c17a\n')
         run('run.sh', 'saf', 'c17a')
         assert list((root / 'output/saf/full/cube/c17a').glob('*_sa0_cube.txt'))
         run('run.sh', 'saf', 'c17a_test')

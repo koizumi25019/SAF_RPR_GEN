@@ -59,7 +59,7 @@ def check_binary(binary, output):
     assert not (directory / 'fdp.csv').exists()
 
     directory = output / 'isop'
-    run(binary, directory, C17, ('-isop', '-cube', str(directory / 'cubes'),
+    run(binary, directory, C17, ('-isop', '-test_cube', str(directory / 'cubes'),
                                  '-log', str(directory / 'fdp_isop.csv')),
         success=False, message='COMMAND ERROR:')
     assert not (directory / 'fdp.csv').exists()

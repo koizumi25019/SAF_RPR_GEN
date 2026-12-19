@@ -3,7 +3,7 @@
 
 保存したキューブを全入力の真理値表に展開し、独立にISOPの積項数が成り立つ範囲に入るか調べる。
   最小被覆の積項数 <= isop_cnt <= 保存キューブ数
--isop 未指定では結果CSVを作らないこと、-cube なしの指定がエラーになることも確認する。
+-isop 未指定では結果CSVを作らないこと、-test_cube なしの指定がエラーになることも確認する。
 """
 import argparse
 import csv
@@ -68,13 +68,13 @@ def run(binary, directory, *extra, model='-saf', circuit=SAF_CIRCUIT):
 
 def check_binary(binary, output):
     # 未指定: 結果CSVを作らない。
-    result, _ = run(binary, output / 'off', '-cube', str(output / 'off/cube'))
+    result, _ = run(binary, output / 'off', '-test_cube', str(output / 'off/cube'))
     assert result.returncode == 0 and not (output / 'off/fdp_isop.csv').exists()
 
     # SAF（PI 5本）: 完了故障のみ・未完了も含める場合（-limit 1 で未完了を作る）。
     for label, extra in (('saf', ()), ('incomplete', ('-limit', '1', '-cube_include_incomplete', 'on'))):
         directory = output / label
-        result, text = run(binary, directory, '-cube', str(directory / 'cube'), '-isop', *extra)
+        result, text = run(binary, directory, '-test_cube', str(directory / 'cube'), '-isop', *extra)
         assert result.returncode == 0 and 'ISOP >>' in text, text
         check_isop(directory, 5)
     assert '0' in {r['complete'] for r in csv.DictReader((output / 'incomplete/fdp_isop.csv').open())}
@@ -85,18 +85,18 @@ def check_binary(binary, output):
     expected = csv_path.read_bytes()
     backup = directory / 'cube/backup_cube.txt'
     shutil.copyfile(directory / 'cube/a_sa1_cube.txt', backup)
-    result, text = run(binary, directory, '-cube', str(directory / 'cube'), '-isop')
+    result, text = run(binary, directory, '-test_cube', str(directory / 'cube'), '-isop')
     assert result.returncode == 0 and 'ISOP >>' in text, text
     assert backup.exists() and csv_path.read_bytes() == expected, text
 
     # TDF（PI 4本 + DFF 3個 = 7）。
-    run(binary, output / 'tdf', '-cube', str(output / 'tdf/cube'), '-isop',
+    run(binary, output / 'tdf', '-test_cube', str(output / 'tdf/cube'), '-isop',
         model='-tdf', circuit=TDF_CIRCUIT)
     check_isop(output / 'tdf', 7)
 
-    # -cube なしはFDP計算の前にエラー終了する。
+    # -test_cube なしはFDP計算の前にエラー終了する。
     result, text = run(binary, output / 'no_cube', '-isop')
-    assert result.returncode == 1 and 'COMMAND ERROR: -isop requires -cube' in text, text
+    assert result.returncode == 1 and 'COMMAND ERROR: -isop requires -test_cube' in text, text
     assert not (output / 'no_cube/fdp.csv').exists()
 
 

@@ -105,12 +105,15 @@ mkdir -p output/saf/full/{fdp,log}
 | `-log <file>` | ログの出力先 |
 | `-limit <N>` | 故障ごとのキューブ列挙上限。省略・0以下は無制限 |
 | `-abort_time <秒>` | 故障ごとの壁時計時間の上限（1秒以上）。超えたら打ち切り`complete=0`。省略・0は無制限。[詳細](docs/options.md#時間制限--abort_time-秒) |
+| `-seed_model <file>` | SAFのシード列挙モード。LFSR・PS・スキャン配置の設定ファイルを指定する（[詳細](docs/asg_seed_model.md)） |
+| `-seed_cube <file>` | シード列挙で見つけたシードの明細CSV（任意。`-seed_model`が必須） |
+| `-solver_timeout <秒>` | シード列挙の故障ごとのソルバCPU時間の上限（小数可）。求解の途中でも止める。省略・0は無制限（`-seed_model`が必須） |
 | `-jobs <N>` | 並列数。1〜256、既定1（[故障単位の並列化](docs/fault_parallel.md)） |
 | `-progress on\|off` | 完了故障数の表示。既定on |
-| `-cube <directory>` | 故障別テストキューブの出力ディレクトリ。省略時は保存しない。[詳細](docs/options.md#故障別テストキューブの保存-cube) |
+| `-test_cube <directory>` | 故障別テストキューブの出力ディレクトリ。省略時は保存しない。[詳細](docs/options.md#故障別テストキューブの保存-test_cube) |
 | `-cube_fdp_max <P>` | キューブ保存対象のFDP上限（0〜1、上限値を含む） |
 | `-cube_include_incomplete on\|off` | `complete=0`も保存対象に含めるか。既定off |
-| `-isop` | FDP計算の後に、保存済みキューブのISOPの積項数を求め、`-fdp`の`<名前>_isop.csv`へ書く。`-cube`が必須（[ISOP](docs/isop_minimization.md)） |
+| `-isop` | FDP計算の後に、保存済みキューブのISOPの積項数を求め、`-fdp`の`<名前>_isop.csv`へ書く。`-test_cube`が必須（[ISOP](docs/isop_minimization.md)） |
 | `-calc_f <Np[,Np...]>` | FDP CSVからランダムパターンNp個での故障検出率F・検出効率Eを計算する（[calc F](docs/calc_f.md)） |
 | `-calc_f_nr on\|off` | calc Fで非復元抽出のFも求める。既定off |
 | `-calc_f_out <file>` | calc Fの結果CSV。既定は`-fdp`の`<名前>_F.csv` |
@@ -138,7 +141,7 @@ ctest --test-dir build --output-on-failure
 - [テストと検証](docs/testing.md)：テスト一覧、既知FDPとの比較、詳細検証
 - [期待値の生成・比較条件](tests/expected/saf/README.md)
 - [実装とブランチ構成](docs/architecture.md)
-- [設定の詳細](docs/options.md)：`-equiv`・`-cube`・`-abort_time`・`-progress`
+- [設定の詳細](docs/options.md)：`-equiv`・`-test_cube`・`-abort_time`・`-progress`
 - [LOC遷移故障](docs/transition_fault.md)：励起条件、観測点、対応回路、確率の定義
 - [正常CNFの範囲限定](docs/normal_cnf_scope.md)
 - [故障単位の並列化](docs/fault_parallel.md)

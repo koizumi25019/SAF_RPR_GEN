@@ -64,12 +64,13 @@ typedef struct Option
     int jobs;       /**< -jobs 1..256、既定1 */
     int progress;   /**< -progress on|off、既定on */
     double abort_time; /**< -abort_time 秒。故障1個あたりの壁時計時間の上限。0は無制限（既定）、指定は1秒以上 */
+    double solver_timeout; /**< -solver_timeout CPU秒。シード列挙で故障1個あたりのソルバCPU時間の上限。0は無制限（既定） */
     int fault_model; /**< -saf / -tdf、既定SAF */
     char* cube_fdp_max_text; /**< NULLならキューブ保存のFDP上限なし */
     mpf_t cube_fdp_max; /**< 指定時のみ初期化。FDPと同じ精度で比較する */
     bool cube_include_incomplete; /**< 未完了のキューブも保存する（既定false） */
     CoverageConfig coverage; /**< -calc_f* 指定時のみ有効（calc F） */
-    bool isop; /**< -isop: 保存したキューブのISOPを求める（-cube が必要。既定false） */
+    bool isop; /**< -isop: 保存したキューブのISOPを求める（-test_cube が必要。既定false） */
 }
 OPTION;
 

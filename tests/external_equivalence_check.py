@@ -64,7 +64,7 @@ def run(binary, root, label, circuit, settings='', cli=(), success=True):
     directory.mkdir()
     config = directory / 'run.set'
     config.write_text(f'-saf\n-net {circuit}\n-fdp {directory}/fdp.csv\n'
-                      f'-log {directory}/time.log\n-cube {directory}/cubes\n' + settings)
+                      f'-log {directory}/time.log\n-test_cube {directory}/cubes\n' + settings)
     result = subprocess.run([str(binary), '-set', str(config), *map(str, cli)],
                             capture_output=True, text=True, timeout=20)
     assert (result.returncode == 0) == success, (label, result.stdout, result.stderr)

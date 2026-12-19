@@ -78,11 +78,12 @@ def patterns_for(seeds, feedback, taps, layout):
     return patterns
 
 
-def run(binary, work, net, config, *extra, timeout="0", error=False):
+def run(binary, work, net, config, *extra, timeout=None, error=False):
     args = [binary, "-net", net, "-seed_model", config, "-fdp", "fdp.csv",
-            "-log", "log.txt", "-cube_analysis", "seeds.csv", "-progress", "off", *extra]
-    proc = subprocess.run(args, cwd=work, capture_output=True, text=True, timeout=60,
-                          env=dict(os.environ, MDC_FAULT_TIMEOUT=timeout))
+            "-log", "log.txt", "-seed_cube", "seeds.csv", "-progress", "off", *extra]
+    if timeout is not None:
+        args += ["-solver_timeout", timeout]
+    proc = subprocess.run(args, cwd=work, capture_output=True, text=True, timeout=60)
     assert (proc.returncode > 0 if error else proc.returncode == 0), (args, proc.stderr, proc.stdout)
     if error:
         return
@@ -124,7 +125,7 @@ def verify(binary, work, name, large, paired=False, include=False):
         layout = [pins[i:i+4] for i in range(0, len(pins), 4)]
         (work / "scan").write_text("".join(",".join(row) + "\n" for row in layout))
 
-    rows, found = run(binary, work, net, config, *extra, timeout="0.5" if large else "0")
+    rows, found = run(binary, work, net, config, *extra, timeout="0.5" if large else None)
     if not large:
         assert (rows, found) == run(binary, work, net, config, "-jobs", "2")
     width = 100 if large else 4
@@ -174,7 +175,7 @@ def boundaries(binary, work):
     assert {r["seed_count"] for r in rows} == {"0", "1"}
     assert all(r["complete"] == "1" for r in rows if r["cube_cnt"])
     config.write_text(settings)
-    for layout in ["a,a", "a\na", "-", "unknown"]:
+    for layout in ["a,a", "a\na", "-", "unknown", "a\n"]:  # 末尾の "a\n" は空行（空欄セル）
         (work / "scan").write_text(layout + "\n")
         run(binary, work, net, config, error=True)
     (work / "scan").write_text("a\n")
@@ -182,6 +183,10 @@ def boundaries(binary, work):
     assert (work / "scan").read_text() == "a\n"
     run(binary, work, net, config, "-tdf", error=True)
     run(binary, work, net, config, timeout="nan", error=True)
+    run(binary, work, net, config, timeout="-1", error=True)
+    proc = subprocess.run([binary, "-net", net, "-fdp", "x.csv", "-log", "x.log", "-solver_timeout", "1"],
+                          cwd=work, capture_output=True, text=True, timeout=60)
+    assert proc.returncode > 0 and "-solver_timeout requires -seed_model" in proc.stderr, proc.stderr
     rows, _ = run(binary, work, net, config, timeout="1e-12")
     assert all(r["complete"] == "0" for r in rows if r["cube_cnt"])
     for bad in ["bits 5", "unknown x", "zero maybe"]:

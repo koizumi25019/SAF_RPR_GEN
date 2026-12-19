@@ -108,7 +108,7 @@ def main():
             directory.mkdir(exist_ok=True)
             config = directory / 'run.set'
             config.write_text(f'-net {circuit}\n-fdp {directory}/fdp.csv\n-log {directory}/time.log\n'
-                              + (f'-cube {directory}/cubes\n' if save else '') + extra)
+                              + (f'-test_cube {directory}/cubes\n' if save else '') + extra)
             result = subprocess.run([str(binary.resolve()), '-set', str(config), *cli],
                                     cwd=ROOT / 'build', env=env, capture_output=True, text=True, timeout=60)
             assert result.returncode >= 0, (label, 'killed by signal', result.returncode, result.stderr)
@@ -182,7 +182,7 @@ def main():
             for r in csv.DictReader((root / 'saf_0_serial/fdp.csv').open()))
         # CLI support and an empty fault set (header only).
         directory = root / 'cli'
-        run('cli', circuit, save=False, cli=('-cube', str(directory / 'cubes')))
+        run('cli', circuit, save=False, cli=('-test_cube', str(directory / 'cubes')))
         verify(directory, circuit)
         overridden = run('max_cli_override', circuit, '-cube_fdp_max 0\n',
                          cli=('-cube_fdp_max', '0.25'))
@@ -233,21 +233,21 @@ def main():
         # Existing unrelated data and the old single-file output are never overwritten.
         foreign = root / 'foreign'; foreign.mkdir()
         keep = foreign / 'fault_keep__sa0.txt'; keep.write_text('unrelated content')
-        run('foreign_directory', circuit, cli=('-cube', str(foreign)), success=False)
+        run('foreign_directory', circuit, cli=('-test_cube', str(foreign)), success=False)
         assert keep.read_text() == 'unrelated content'
         old_file = root / 'old_cubes.txt'; old_file.write_text('old aggregate output')
-        run('legacy_file', circuit, cli=('-cube', str(old_file)), success=False)
+        run('legacy_file', circuit, cli=('-test_cube', str(old_file)), success=False)
         assert old_file.read_text() == 'old aggregate output'
         marker = rerun / 'cubes/.fdp-cube-output'
         marker.write_text('invalid marker')
         before = cube_texts(rerun / 'cubes')
         run('rerun', circuit, success=False)
         assert cube_texts(rerun / 'cubes') == before
-        for index, (extra, cli) in enumerate((('-cube\n', ()), ('', ('-cube',)),
-                                              ('', ('-cube', '-jobs', '4')))):
+        for index, (extra, cli) in enumerate((('-test_cube\n', ()), ('', ('-test_cube',)),
+                                              ('', ('-test_cube', '-jobs', '4')))):
             run(f'invalid_{index}', circuit, extra, cli, success=False)
         for jobs in (1, 4):
-            run(f'io_failure_{jobs}', circuit, f'-jobs {jobs}\n-cube /dev/full\n', success=False)
+            run(f'io_failure_{jobs}', circuit, f'-jobs {jobs}\n-test_cube /dev/full\n', success=False)
         print('Selected cube output, exact limit, redundant/equivalent exclusion, covers, '
               'serial/parallel/debug, FDP regression, settings and I/O failures: PASS')
 

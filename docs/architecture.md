@@ -109,5 +109,5 @@ flowchart TD
 ## 関連資料
 
 - 故障単位の並列実行（`-jobs`）：[fault_parallel.md](fault_parallel.md)
-- 故障別キューブの保存（`-cube`）：[options.md](options.md)。実装は `io/cube_text.c`
+- 故障別キューブの保存（`-test_cube`）：[options.md](options.md)。実装は `io/cube_text.c`
 - 検証手順：[testing.md](testing.md)

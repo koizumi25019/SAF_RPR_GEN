@@ -2,8 +2,6 @@
 #include "fdp/seed_model.h"
 #include "common/memory.h"
 #include "io/file.h"
-#include <errno.h>
-#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -25,6 +23,17 @@ static char* NextLine(FILE* fp, char** buffer, size_t* capacity)
         (*buffer)[strcspn(*buffer, "#")] = 0;
         char* line = Trim(*buffer);
         if (*line) return line;
+    }
+    return NULL;
+}
+
+/* scanは空行も1行（全セル空欄）として返す。#から始まる行だけを読み飛ばす。 */
+static char* NextScanLine(FILE* fp, char** buffer, size_t* capacity)
+{
+    while (getline(buffer, capacity, fp) >= 0) {
+        if (*Trim(*buffer) == '#') continue;
+        (*buffer)[strcspn(*buffer, "#")] = 0;
+        return Trim(*buffer);
     }
     return NULL;
 }
@@ -115,7 +124,7 @@ static void Combine(mpz_t out, mpz_t stages, mpz_t* state)
 
 static bool MapCell(SeedModel* model, bool* assigned, char* name, mpz_t tap, mpz_t* state)
 {
-    if (!*name || !strcmp(name, "-")) return true;
+    if (!strcmp(name, "-")) return true;  /* 空欄は不可。未使用枠は - かPO名で書く。 */
     for (int i = 0; i < n_pi; i++) {
         if (strcmp(name, pi[i]->name)) continue;
         if (assigned[i]) return false;
@@ -141,7 +150,7 @@ static bool ReadScan(FILE* fp, SeedModel* model, mpz_t feedback, mpz_t* taps, in
     char *buffer = NULL, *line;
     size_t capacity = 0;
     bool ok = true;
-    while (ok && (line = NextLine(fp, &buffer, &capacity))) {
+    while (ok && (line = NextScanLine(fp, &buffer, &capacity))) {
         for (int i = 0; i < channels; i++) {
             char* comma = strchr(line, ',');
             if (comma) *comma = 0;
@@ -188,13 +197,7 @@ bool SeedModelRead(SeedModel* model, const char* path)
     if (!ParseStages(values[FEEDBACK], model->width, feedback) || !mpz_sgn(feedback)) goto done;
     model->exclude_zero = !values[ZERO] || !strcmp(values[ZERO], "exclude");
     if (!model->exclude_zero && strcmp(values[ZERO], "include")) goto done;
-    const char* timeout = getenv("MDC_FAULT_TIMEOUT");
-    if (timeout) {
-        errno = 0;
-        model->timeout_seconds = strtod(timeout, &end);
-        if (errno || timeout == end || *end || !isfinite(model->timeout_seconds) ||
-            model->timeout_seconds < 0) goto done;
-    }
+    model->timeout_seconds = opt.solver_timeout;
     tap_file = OpenRelative(path, values[TAPS]);
     scan_file = OpenRelative(path, values[SCAN]);
     if (!tap_file || !scan_file || !ReadTaps(tap_file, model->width, &taps, &channels)) goto done;
@@ -206,7 +209,7 @@ bool SeedModelRead(SeedModel* model, const char* path)
     ok = ReadScan(scan_file, model, feedback, taps, channels);
     if (!ok) SeedModelFree(model);
 done:
-    if (!ok) fprintf(stderr, "Invalid seed model, scan, taps or MDC_FAULT_TIMEOUT: %s\n", path);
+    if (!ok) fprintf(stderr, "Invalid seed model, scan or taps: %s\n", path);
     if (tap_file) fclose(tap_file);
     if (scan_file) fclose(scan_file);
     FreeMasks(taps, channels);

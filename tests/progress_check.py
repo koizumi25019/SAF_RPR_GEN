@@ -76,7 +76,7 @@ def main():
                     on_dir = output / (label + '_on')
                     off_dir = output / (label + '_off')
                     cube_options = lambda directory: (
-                        '-cube', str(directory / 'cubes'), '-cube_include_incomplete', 'on'
+                        '-test_cube', str(directory / 'cubes'), '-cube_include_incomplete', 'on'
                     ) if limit == 2 else ()
                     on = run(binary, on_dir, source, extra, cli=cube_options(on_dir), model=f'-{model}\n')
                     off = run(binary, off_dir, source, extra + '-progress off\n',

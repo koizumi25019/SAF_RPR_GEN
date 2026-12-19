@@ -57,7 +57,7 @@ def run(binary, directory, circuit, extra='', cli=(), env_extra=None, success=Tr
     directory.mkdir()
     config = directory / 'run.set'
     config.write_text(f'-saf\n-net {circuit}\n-fdp {directory}/fdp.csv\n'
-                      f'-log {directory}/time.log\n-cube {directory}/cubes\n' + extra)
+                      f'-log {directory}/time.log\n-test_cube {directory}/cubes\n' + extra)
     env = {key: value for key, value in os.environ.items()
            if key != 'MDC_NODOM'}
     env.update(env_extra or {})
