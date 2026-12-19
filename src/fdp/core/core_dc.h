@@ -3,6 +3,7 @@
  * Entailing Generalization (SAT 2024) の手順に従い、SATモデルの全PI割当てを仮定として
  * 「検出しない」ことを表すオラクルへ渡し、UNSAT coreに残ったPIだけをケアビットとする。
  * 検出を保証する割当てだけを残すので、結果のキューブの全完全化が故障を検出する。 */
+#include <stdbool.h>
 #include "ccadical.h"
 #include "fault/fault_list.h"
 
@@ -12,7 +13,8 @@
  * 失敗時はNULL。 */
 CCaDiCaL* CoreOracleBuild(FNODE* target);
 
-/* 列挙用ソルバが SAT を返した直後に呼ぶ。malloc 済みの char[n_pi+1]
+/* 列挙用ソルバが SAT を返した直後に呼ぶ。minimize が false なら、最初のUNSAT coreをそのまま使う
+ * （1入力ずつ外す極小化をしない。solveは1回だけ）。malloc 済みの char[n_pi+1]
  * （PIごとに '0'/'1'/'X' + '\0'）を返す。呼び出し側が free する。
  * 正常CNFの範囲外のPIは常に 'X'。オラクルが検出を示さない（ソルバ間の不整合）ときはNULL。 */
-char* CoreGeneralize(CCaDiCaL* enumerator, CCaDiCaL* oracle);
+char* CoreGeneralize(CCaDiCaL* enumerator, CCaDiCaL* oracle, bool minimize);

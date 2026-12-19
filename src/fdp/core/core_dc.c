@@ -64,7 +64,7 @@ static void KeepFailedOnly(CCaDiCaL* oracle, int* lits)
         if (lits[i] && !ccadical_failed(oracle, lits[i])) lits[i] = 0;
 }
 
-char* CoreGeneralize(CCaDiCaL* enumerator, CCaDiCaL* oracle)
+char* CoreGeneralize(CCaDiCaL* enumerator, CCaDiCaL* oracle, bool minimize)
 {
     const size_t input_count = n_pi > 0 ? (size_t)n_pi : 0;
     char* cube = (char*)malloc(input_count + 1);
@@ -87,7 +87,7 @@ char* CoreGeneralize(CCaDiCaL* enumerator, CCaDiCaL* oracle)
 
     /* 1つずつ外してみる。外してもUNSATなら不要で、そのときのcoreでさらに絞る。
        SATなら必要。必要と判った仮定は、より小さい仮定集合でも必要なので以後のcoreに必ず残る。 */
-    for (int i = 0; i < n_pi; i++) {
+    for (int i = 0; minimize && i < n_pi; i++) {
         if (!lits[i]) continue;
         int saved = lits[i];
         lits[i] = 0;

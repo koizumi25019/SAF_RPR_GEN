@@ -106,7 +106,7 @@ mkdir -p output/saf/full/{fdp,log}
 | `-limit <N>` | 故障ごとのキューブ列挙上限。省略・0以下は無制限 |
 | `-abort_time <秒>` | 故障ごとの壁時計時間の上限（1秒以上）。超えたら打ち切り`complete=0`。省略・0は無制限。[詳細](docs/options.md#時間制限--abort_time-秒) |
 | `-jobs <N>` | 並列数。1〜256、既定1（[故障単位の並列化](docs/fault_parallel.md)） |
-| `-dc_method xid\|core` | ドントケア判定の方式。既定`xid`。`core`はUNSAT coreによる判定でSAF専用（[詳細](docs/options.md#ドントケア判定--dc_method-xidcore)） |
+| `-dc_method xid\|core\|core_raw` | ドントケア判定の方式。既定`xid`。`core`・`core_raw`はUNSAT coreによる判定でSAF専用（[詳細](docs/options.md#ドントケア判定--dc_method-xidcorecore_raw)） |
 | `-progress on\|off` | 完了故障数の表示。既定on |
 | `-cube <directory>` | 故障別テストキューブの出力ディレクトリ。省略時は保存しない。[詳細](docs/options.md#故障別テストキューブの保存-cube) |
 | `-cube_fdp_max <P>` | キューブ保存対象のFDP上限（0〜1、上限値を含む） |

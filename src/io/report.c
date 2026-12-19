@@ -41,7 +41,8 @@ static void WriteReport(
     fprintf(fp, "//  Targets After External Equivalence        : %d\n", equivalence->targets_after_external);
     fprintf(fp, "//  Number of Output Faults                   : %d\n", equivalence->output_faults);
     fprintf(fp, "//  Don't-care Method                         : %s\n",
-            opt.dc_method == DC_CORE ? "UNSAT core" : "XID");
+            opt.dc_method == DC_CORE ? "UNSAT core (minimized)" :
+            opt.dc_method == DC_CORE_RAW ? "UNSAT core (not minimized)" : "XID");
     fprintf(fp, "//  Fault Workers                             : %d\n", FaultPoolWorkers());
     fprintf(fp, "//  CPU Accounting                            : parent + all worker processes\n");
     fprintf(fp, "//  Time                                      : %.3f sec\n", wall_time);

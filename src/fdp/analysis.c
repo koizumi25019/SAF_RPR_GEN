@@ -140,9 +140,9 @@ static bool AnalyzeOneFault(FNODE* target, FILE* result_fp, FILE* cube_fp,
         }
         start = clock();
         char* pattern = NULL;
-        if (opt.dc_method == DC_CORE) {
+        if (opt.dc_method != DC_XID) {
             if (!oracle) oracle = CoreOracleBuild(target);
-            if (oracle) pattern = CoreGeneralize(solver, oracle);
+            if (oracle) pattern = CoreGeneralize(solver, oracle, opt.dc_method == DC_CORE);
         } else {
             pattern = InlineXID(solver, target->netptr, target->exc_netptr);
         }

@@ -29,9 +29,9 @@ static bool PrepareCircuitForFaultModel(void)
 		return false;
 	}
 
-	if (opt.dc_method == DC_CORE && opt.fault_model == FM_TDF)
+	if (opt.dc_method != DC_XID && opt.fault_model == FM_TDF)
 	{
-		printf("\n	COMMAND ERROR: -dc_method core は SAF のみ対応です。\n\n");
+		printf("\n	COMMAND ERROR: -dc_method core/core_raw は SAF のみ対応です。\n\n");
 		return false;
 	}
 

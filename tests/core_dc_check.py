@@ -138,7 +138,7 @@ def completions(order, cube):
         yield tuple(vector)
 
 
-def verify(directory, inputs, events, rows, expect_complete):
+def verify(directory, inputs, events, rows, expect_complete, prime=True):
     order, blocks = read_cubes(directory / 'cubes')
     assert set(order) == set(inputs)
     position = {name: k for k, name in enumerate(order)}
@@ -160,7 +160,7 @@ def verify(directory, inputs, events, rows, expect_complete):
             vectors = {as_vector(v) for v in completions(order, cube)}
             assert vectors <= detect, (directory, key, cube, 'unsound cube')
             covered |= vectors
-            for k, bit in enumerate(cube):
+            for k, bit in enumerate(cube if prime else ''):
                 if bit == 'X':
                     continue
                 relaxed = cube[:k] + 'X' + cube[k + 1:]
@@ -196,6 +196,9 @@ def main():
                 assert {k: r['fdp'] for k, r in core.items()} == {k: r['fdp'] for k, r in xid.items()}, seed
                 parallel = run(binary, root / f'{tag}_jobs', circuit, '-dc_method core', '-jobs 4')
                 assert {k: r['fdp'] for k, r in parallel.items()} == {k: r['fdp'] for k, r in core.items()}, seed
+                raw = run(binary, root / f'{tag}_raw', circuit, '-dc_method core_raw')
+                assert {k: r['fdp'] for k, r in raw.items()} == {k: r['fdp'] for k, r in core.items()}, seed
+                total += verify(root / f'{tag}_raw', inputs, events, raw, True, prime=False)
                 limited = run(binary, root / f'{tag}_limit', circuit, '-dc_method core', '-limit 2',
                               '-cube_include_incomplete on')
                 total += verify(root / f'{tag}_limit', inputs, events, limited, False)
@@ -208,7 +211,7 @@ def main():
         bad = subprocess.run([str(args.binary.resolve()), '-dc_method', 'bogus', '-net', str(root / 'c0.v'),
                               '-fdp', str(root / 'y.csv'), '-log', str(root / 'y.log')],
                              capture_output=True, text=True, timeout=20)
-        assert bad.returncode != 0 and 'xid|core' in bad.stderr
+        assert bad.returncode != 0 and 'xid|core|core_raw' in bad.stderr
     print(f'core_dc: {total} cubes checked')
 
 

@@ -115,7 +115,8 @@ static bool SetRuntimeOption(const char* name, const char* value)
     if (strcmp(name, "-dc_method") == 0) {
         if (value && strcmp(value, "xid") == 0)  { opt.dc_method = DC_XID;  return true; }
         if (value && strcmp(value, "core") == 0) { opt.dc_method = DC_CORE; return true; }
-        fprintf(stderr, "COMMAND ERROR: -dc_method requires xid|core\n");
+        if (value && strcmp(value, "core_raw") == 0) { opt.dc_method = DC_CORE_RAW; return true; }
+        fprintf(stderr, "COMMAND ERROR: -dc_method requires xid|core|core_raw\n");
         return false;
     }
     if (strcmp(name, "-abort_time") == 0) {

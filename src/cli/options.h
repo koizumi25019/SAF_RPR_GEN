@@ -21,7 +21,8 @@
 
 /** ドントケア判定の方式（-dc_method） */
 #define DC_XID  0  /**< 3値シミュレーションによる XID（既定） */
-#define DC_CORE 1  /**< UNSAT core による判定（SAFのみ） */
+#define DC_CORE 1  /**< UNSAT core で絞ったあと1入力ずつ外して極小化（SAFのみ） */
+#define DC_CORE_RAW 2  /**< UNSAT core をそのまま使う。極小化しない（SAFのみ） */
 
 /** -abort_time に指定できる最小の上限（秒）。0は無制限 */
 #define ABORT_TIME_MIN_SECONDS 1.0
@@ -71,7 +72,7 @@ typedef struct Option
     mpf_t cube_fdp_max; /**< 指定時のみ初期化。FDPと同じ精度で比較する */
     bool cube_include_incomplete; /**< 未完了のキューブも保存する（既定false） */
     CoverageConfig coverage; /**< -calc_f* 指定時のみ有効（calc F） */
-    int dc_method; /**< -dc_method xid|core、既定xid */
+    int dc_method; /**< -dc_method xid|core|core_raw、既定xid */
     bool isop; /**< -isop: 保存したキューブのISOPを求める（-cube が必要。既定false） */
 }
 OPTION;
